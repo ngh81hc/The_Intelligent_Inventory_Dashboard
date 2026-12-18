@@ -1,7 +1,50 @@
 # Intelligent Inventory Dashboard
 
-Scenario B - Frontend Implementation
+Scenario B — Frontend Implementation  
+Architecture design baseline: V5.5
 
-Architecture design baseline: V5.4
+A Streamlit dashboard with mock local inventory, stock-age classification,
+filters and proposed action persistence. The sample inventory contains 20
+distinct vehicle models and 20 unique illustrative images across eight makes.
 
-This is the initial project scaffold. Application code, mock records, automated tests, and execution instructions will be added during implementation.
+## Run locally (Windows)
+
+From the project root, using an existing Python environment:
+
+```cmd
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Use the same Python environment for dependency installation and execution.
+
+## Vehicle image references
+
+- `data_layer/storage/inventory.json` stores a relative `image_ref` per record.
+- `data_layer/storage/vehicle_images/` contains representative, AI-generated
+  model images. These are illustrative mock assets, not photographs of
+  specific vehicles or evidence of vehicle condition.
+- Inventory Repository resolves references to local renderable `image_path`
+  values, restricted to the vehicle image directory.
+- Inventory Management passes the reference through with the processed record;
+  the dashboard renders it with Streamlit. Missing or invalid references
+  produce a warning and an "Image unavailable" fallback instead of stopping
+  the inventory display.
+
+The action storage and business rules are unchanged by this enhancement.
+
+## Run tests
+
+```cmd
+python -m pytest -q
+```
+
+The vehicle-image and related regression tests can also run using the standard
+library, without pytest:
+
+```cmd
+python -m unittest discover -s tests -v
+```
+
+The remaining pre-existing test scaffold files are reserved for additional
+coverage in subsequent revisions.

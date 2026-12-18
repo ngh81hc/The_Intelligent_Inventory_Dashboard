@@ -1,5 +1,6 @@
 """Dashboard UI component."""
 from datetime import date
+import logging
 
 import streamlit as st
 
@@ -13,6 +14,8 @@ from business_logic.action_management import (
 # --------------------------------------------------
 # UI Configuration
 # --------------------------------------------------
+
+LOGGER = logging.getLogger(__name__)
 
 ALL = "All"
 
@@ -86,15 +89,65 @@ def render_filters(vehicles: list[dict]) -> tuple:
 # Action Controls
 # --------------------------------------------------
 
+def action_fragment_key(vin: str) -> str:
+    """Identify the isolated Action UI for a vehicle."""
+    return f"action_{vin}"
+
+
+def refresh_action_controls() -> None:
+    """Refresh the visible aging vehicles' controls, not the inventory."""
+    st.rerun(scope=st.session_state["action_fragment_keys"])
+
+
+def start_action_edit(vin: str) -> None:
+    """Open one action editor and lock the other eligible vehicle controls."""
+    if st.session_state.get("editing_vin") is not None:
+        return
+
+    existing = st.session_state["action_map"].get(vin, {})
+    st.session_state[f"draft_action_{vin}"] = existing.get("proposed_action")
+    st.session_state["editing_vin"] = vin
+    st.session_state.pop("action_error", None)
+    refresh_action_controls()
+
+
+def cancel_action_edit(vin: str) -> None:
+    """Discard the draft without modifying the persisted action."""
+    if st.session_state.get("editing_vin") != vin:
+        return
+
+    st.session_state["editing_vin"] = None
+    st.session_state.pop("action_error", None)
+    refresh_action_controls()
+
+
+def persist_action_edit(vin: str) -> None:
+    """Save the active draft once and update the Action UI state."""
+    if st.session_state.get("editing_vin") != vin:
+        return
+
+    selected_action = st.session_state.get(f"draft_action_{vin}")
+    result = save_action(vin, selected_action)
+
+    if not result["success"]:
+        st.session_state["action_error"] = result["message"]
+        # Leave the draft open; its own fragment reruns automatically.
+        return
+
+    st.session_state["action_map"][vin] = result["record"]
+    st.session_state["editing_vin"] = None
+    st.session_state.pop("action_error", None)
+    st.session_state["action_feedback"] = (vin, result["message"])
+    refresh_action_controls()
+
+
 def render_action_controls(
     vehicle: dict,
-    current_action: dict | None,
     action_available: bool
 ) -> None:
-    """Render action availability and editing controls."""
-
+    """Render this vehicle's action section independently of inventory."""
     vin = vehicle["vin"]
-
+    current_action = st.session_state["action_map"].get(vin)
     existing_action = (
         current_action.get("proposed_action")
         if current_action
@@ -102,114 +155,102 @@ def render_action_controls(
     )
 
     st.caption("Proposed Action")
-
-    if existing_action:
-        st.write(existing_action)
-    else:
-        st.write("No action proposed")
+    st.write(existing_action or "No action proposed")
 
     editing_vin = st.session_state.get("editing_vin")
-
-    # Action is only available for aging vehicles.
     can_edit = vehicle["is_aging"] and action_available
 
     if can_edit and editing_vin == vin:
-
         options = ACTION_OPTIONS.copy()
-
         if existing_action and existing_action not in options:
             options.append(existing_action)
 
-        default_index = (
-            options.index(existing_action)
-            if existing_action in options
-            else None
-        )
-
+        # The edit callback initializes the draft from the saved value.
         selected_action = st.selectbox(
             "Select proposed action",
             options,
-            index=default_index,
+            index=None,
             key=f"draft_action_{vin}",
             placeholder="Select an action"
         )
 
         save_col, cancel_col = st.columns(2)
-
         with save_col:
-            save_clicked = st.button(
+            st.button(
                 "Save",
                 key=f"save_{vin}",
                 type="primary",
-                disabled=selected_action is None
+                disabled=selected_action is None,
+                on_click=persist_action_edit,
+                args=(vin,)
             )
-
         with cancel_col:
-            cancel_clicked = st.button(
+            st.button(
                 "Cancel",
-                key=f"cancel_{vin}"
+                key=f"cancel_{vin}",
+                on_click=cancel_action_edit,
+                args=(vin,)
             )
 
-        if save_clicked:
-
-            result = save_action(vin, selected_action)
-
-            if result["success"]:
-                st.session_state["action_message"] = (
-                    result["message"]
-                )
-                st.session_state["editing_vin"] = None
-                st.rerun()
-
-            else:
-                st.error(result["message"])
-
-        if cancel_clicked:
-            st.session_state["editing_vin"] = None
-            st.rerun()
+        if st.session_state.get("action_error"):
+            st.error(st.session_state["action_error"])
 
     else:
-
-        button_label = (
-            "Edit Action"
-            if existing_action
-            else "Propose Action"
-        )
-
-        another_vehicle_editing = (
-            editing_vin is not None
-            and editing_vin != vin
-        )
-
-        if st.button(
-            button_label,
+        st.button(
+            "Edit Action" if existing_action else "Propose Action",
             key=f"edit_{vin}",
-            disabled=not can_edit or another_vehicle_editing
-        ):
-            st.session_state.pop(
-                f"draft_action_{vin}",
-                None
-            )
-            st.session_state["editing_vin"] = vin
-            st.rerun()
+            disabled=not can_edit or editing_vin is not None,
+            on_click=start_action_edit,
+            args=(vin,)
+        )
+
+    feedback = st.session_state.get("action_feedback")
+    if feedback and feedback[0] == vin:
+        # A floating message does not insert height above the vehicle list.
+        st.toast(feedback[1], icon="✅")
+        st.session_state.pop("action_feedback", None)
 
 
 # --------------------------------------------------
 # Vehicle Display
 # --------------------------------------------------
 
+
+def render_vehicle_image(vehicle: dict) -> None:
+    """Render a resolved image reference, or a non-blocking placeholder."""
+    image_path = vehicle.get("image_path")
+
+    if image_path:
+        try:
+            st.image(image_path, width="stretch")
+            return
+        except Exception as exc:
+            # Image rendering is optional: a corrupt or unreadable file
+            # must not prevent access to inventory and action controls.
+            LOGGER.warning(
+                "Vehicle image rendering failed for VIN %s: %s",
+                vehicle.get("vin", "unknown"),
+                exc
+            )
+
+    st.info("Image unavailable")
+
+
+
 def render_vehicle(
     vehicle: dict,
-    current_action: dict | None,
     action_available: bool
 ) -> None:
     """Render an individual vehicle inventory record."""
 
     with st.container(border=True):
 
-        info_col, price_col, age_col, action_col = st.columns(
-            [3, 1.5, 1.5, 3]
+        image_col, info_col, price_col, age_col, action_col = st.columns(
+            [2.7, 3, 1.4, 1.7, 3]
         )
+
+        with image_col:
+            render_vehicle_image(vehicle)
 
         with info_col:
 
@@ -238,11 +279,11 @@ def render_vehicle(
 
         with action_col:
 
-            render_action_controls(
-                vehicle,
-                current_action,
-                action_available
-            )
+            # A named fragment rerenders only this Action column.
+            render_action_fragment = st.fragment(
+                key=action_fragment_key(vehicle["vin"])
+            )(render_action_controls)
+            render_action_fragment(vehicle, action_available)
 
 
 # --------------------------------------------------
@@ -261,14 +302,6 @@ def render_dashboard() -> None:
 
     if "editing_vin" not in st.session_state:
         st.session_state["editing_vin"] = None
-
-    action_message = st.session_state.pop(
-        "action_message",
-        None
-    )
-
-    if action_message:
-        st.success(action_message)
 
     st.button(
         "Refresh Inventory",
@@ -328,6 +361,7 @@ def render_dashboard() -> None:
 
     if st.session_state["editing_vin"] not in editable_vins:
         st.session_state["editing_vin"] = None
+        st.session_state.pop("action_error", None)
 
     if not vehicles:
         st.info("No vehicles match the selected filters.")
@@ -351,21 +385,31 @@ def render_dashboard() -> None:
 
         action_map = {}
         action_available = False
+        st.session_state["editing_vin"] = None
+        st.session_state.pop("action_error", None)
 
         st.warning(
             "Proposed actions could not be retrieved. "
             "Action editing is temporarily unavailable."
         )
 
+    # Initialize the UI's action snapshot on each full inventory refresh.
+    # Saving changes updates only this snapshot and the persistent repository.
+    st.session_state["action_map"] = action_map
+    st.session_state["action_fragment_keys"] = [
+        action_fragment_key(vehicle["vin"])
+        for vehicle in vehicles
+        if vehicle["is_aging"] and action_available
+    ]
+
     st.divider()
     st.subheader("Vehicle Inventory")
-    st.caption(f"{len(vehicles)} vehicle(s) found")
+    st.caption(f"{len(vehicles)} vehicle(s) found · Vehicle images are illustrative.")
 
     # Render individual vehicle records.
     for vehicle in vehicles:
 
         render_vehicle(
             vehicle,
-            action_map.get(vehicle["vin"]),
             action_available
         )

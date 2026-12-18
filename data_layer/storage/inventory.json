@@ -5,7 +5,8 @@
         "model": "Camry",
         "year": 2025,
         "arrival_date": "2026-06-15",
-        "price": 28000
+        "price": 28000,
+        "image_ref": "vehicle_images/toyota_camry.jpg"
     },
     {
         "vin": "TEST0000000000002",
@@ -13,7 +14,8 @@
         "model": "Corolla",
         "year": 2026,
         "arrival_date": "2026-11-20",
-        "price": 22000
+        "price": 22000,
+        "image_ref": "vehicle_images/toyota_corolla.jpg"
     },
     {
         "vin": "TEST0000000000003",
@@ -21,7 +23,8 @@
         "model": "Civic",
         "year": 2025,
         "arrival_date": "2026-07-10",
-        "price": 25000
+        "price": 25000,
+        "image_ref": "vehicle_images/honda_civic.jpg"
     },
     {
         "vin": "TEST0000000000004",
@@ -29,7 +32,8 @@
         "model": "CR-V",
         "year": 2026,
         "arrival_date": "2026-12-01",
-        "price": 32000
+        "price": 32000,
+        "image_ref": "vehicle_images/honda_cr_v.jpg"
     },
     {
         "vin": "TEST0000000000005",
@@ -37,7 +41,8 @@
         "model": "320i",
         "year": 2025,
         "arrival_date": "2026-08-01",
-        "price": 45000
+        "price": 45000,
+        "image_ref": "vehicle_images/bmw_320i.jpg"
     },
     {
         "vin": "TEST0000000000006",
@@ -45,7 +50,8 @@
         "model": "X3",
         "year": 2026,
         "arrival_date": "2026-10-15",
-        "price": 52000
+        "price": 52000,
+        "image_ref": "vehicle_images/bmw_x3.jpg"
     },
     {
         "vin": "TEST0000000000007",
@@ -53,14 +59,124 @@
         "model": "CX-5",
         "year": 2025,
         "arrival_date": "2026-09-19",
-        "price": 29000
+        "price": 29000,
+        "image_ref": "vehicle_images/mazda_cx_5.jpg"
     },
     {
         "vin": "TEST0000000000008",
         "make": "Mazda",
-        "model": "CX-5",
+        "model": "3",
         "year": 2025,
         "arrival_date": "2026-09-18",
-        "price": 28500
+        "price": 28500,
+        "image_ref": "vehicle_images/mazda3.jpg"
+    },
+    {
+        "vin": "TEST0000000000009",
+        "make": "Toyota",
+        "model": "RAV4",
+        "year": 2026,
+        "arrival_date": "2026-11-05",
+        "price": 30200,
+        "image_ref": "vehicle_images/toyota_rav4.jpg"
+    },
+    {
+        "vin": "TEST0000000000010",
+        "make": "Honda",
+        "model": "Accord",
+        "year": 2025,
+        "arrival_date": "2026-05-25",
+        "price": 30700,
+        "image_ref": "vehicle_images/honda_accord.jpg"
+    },
+    {
+        "vin": "TEST0000000000011",
+        "make": "BMW",
+        "model": "430i",
+        "year": 2026,
+        "arrival_date": "2026-10-28",
+        "price": 47900,
+        "image_ref": "vehicle_images/bmw_430i.jpg"
+    },
+    {
+        "vin": "TEST0000000000012",
+        "make": "Mazda",
+        "model": "MX-5",
+        "year": 2026,
+        "arrival_date": "2026-08-24",
+        "price": 31500,
+        "image_ref": "vehicle_images/mazda_mx_5.jpg"
+    },
+    {
+        "vin": "TEST0000000000013",
+        "make": "Nissan",
+        "model": "Qashqai",
+        "year": 2025,
+        "arrival_date": "2026-06-29",
+        "price": 25500,
+        "image_ref": "vehicle_images/nissan_qashqai.jpg"
+    },
+    {
+        "vin": "TEST0000000000014",
+        "make": "Nissan",
+        "model": "Altima",
+        "year": 2026,
+        "arrival_date": "2026-11-26",
+        "price": 27900,
+        "image_ref": "vehicle_images/nissan_altima.jpg"
+    },
+    {
+        "vin": "TEST0000000000015",
+        "make": "Mitsubishi",
+        "model": "Outlander",
+        "year": 2025,
+        "arrival_date": "2026-08-12",
+        "price": 31500,
+        "image_ref": "vehicle_images/mitsubishi_outlander.jpg"
+    },
+    {
+        "vin": "TEST0000000000016",
+        "make": "Mitsubishi",
+        "model": "Xpander",
+        "year": 2026,
+        "arrival_date": "2026-12-06",
+        "price": 34000,
+        "image_ref": "vehicle_images/mitsubishi_xpander.jpg"
+    },
+    {
+        "vin": "TEST0000000000017",
+        "make": "Renault",
+        "model": "Captur",
+        "year": 2025,
+        "arrival_date": "2026-07-21",
+        "price": 22400,
+        "image_ref": "vehicle_images/renault_captur.jpg"
+    },
+    {
+        "vin": "TEST0000000000018",
+        "make": "Renault",
+        "model": "Megane E-Tech",
+        "year": 2026,
+        "arrival_date": "2026-10-30",
+        "price": 23900,
+        "image_ref": "vehicle_images/renault_megane_e_tech.jpg"
+    },
+    {
+        "vin": "TEST0000000000019",
+        "make": "Changan",
+        "model": "CS55 Plus",
+        "year": 2025,
+        "arrival_date": "2026-08-16",
+        "price": 21800,
+        "image_ref": "vehicle_images/changan_cs55_plus.jpg"
+    },
+    {
+        "vin": "TEST0000000000020",
+        "make": "Changan",
+        "model": "UNI-V",
+        "year": 2026,
+        "arrival_date": "2026-12-02",
+        "price": 23100,
+        "image_ref": "vehicle_images/changan_uni_v.jpg"
     }
 ]

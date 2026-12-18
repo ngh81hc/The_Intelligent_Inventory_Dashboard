@@ -1,7 +1,17 @@
 [
     {
         "vin": "TEST0000000000005",
-        "proposed_action": "Review wholesale options",
-        "updated_at": "2026-12-18T13:44:37+00:00"
+        "proposed_action": "Promote vehicle",
+        "updated_at": "2026-12-18T15:59:09+00:00"
+    },
+    {
+        "vin": "TEST0000000000019",
+        "proposed_action": "Transfer to another dealership",
+        "updated_at": "2026-12-18T15:48:10+00:00"
+    },
+    {
+        "vin": "TEST0000000000001",
+        "proposed_action": "Promote vehicle",
+        "updated_at": "2026-12-18T16:05:51+00:00"
     }
 ]

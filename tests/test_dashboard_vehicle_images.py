@@ -1,0 +1,64 @@
+"""Streamlit smoke tests for the image-reference enhancement."""
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+try:
+    from streamlit.testing.v1 import AppTest
+except ImportError:
+    AppTest = None
+
+
+APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
+
+
+@unittest.skipIf(AppTest is None, "Streamlit is required for UI smoke tests")
+class TestDashboardVehicleImages(unittest.TestCase):
+
+    def test_all_images_and_make_filter(self):
+        app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.get("image")), 20)
+
+        app.selectbox(key="filter_make").select("Nissan").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.get("image")), 2)
+        self.assertTrue(any(
+            "2 vehicle(s) found" in caption.value for caption in app.caption
+        ))
+
+    def test_missing_or_unreadable_images_are_nonfatal(self):
+        from data_layer.repositories import inventory_repository
+        from presentation import dashboard
+
+        original_resolver = inventory_repository.resolve_image_reference
+        original_render = dashboard.st.image
+
+        def mock_resolver(reference, storage_dir, vin="unknown"):
+            if reference == "vehicle_images/bmw_x3.jpg":
+                return None
+            return original_resolver(reference, storage_dir, vin)
+
+        def mock_image(path, *args, **kwargs):
+            if Path(path).name == "nissan_qashqai.jpg":
+                raise OSError("simulated unreadable image")
+            return original_render(path, *args, **kwargs)
+
+        with patch.object(
+            inventory_repository, "resolve_image_reference", side_effect=mock_resolver
+        ), patch.object(dashboard.st, "image", side_effect=mock_image):
+            app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(len(app.get("image")), 18)
+        self.assertEqual(
+            len([notice for notice in app.info if notice.value == "Image unavailable"]),
+            2
+        )
+        self.assertTrue(any(
+            "20 vehicle(s) found" in caption.value for caption in app.caption
+        ))
+
+
+if __name__ == "__main__":
+    unittest.main()
