@@ -84,3 +84,21 @@ def get_inventory(
         ]
 
     return processed_inventory
+
+
+
+def get_inventory_summary(vehicles: list[dict]) -> dict:
+    """Calculate overall KPIs from already-processed inventory records.
+
+    Use the aging classification provided by Aging Stock Identification;
+    do not query the repository or recalculate individual vehicle age.
+    """
+    total = len(vehicles)
+    aging = sum(1 for vehicle in vehicles if vehicle["is_aging"])
+
+    return {
+        "total_count": total,
+        "aging_count": aging,
+        "non_aging_count": total - aging,
+        "aging_rate": (aging * 100 / total) if total else 0.0,
+    }

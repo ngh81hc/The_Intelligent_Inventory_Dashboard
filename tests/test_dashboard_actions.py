@@ -106,8 +106,9 @@ class TestDashboardActions(unittest.TestCase):
                 (inventory.call_count, images.call_count, retrieval.call_count), counts
             )
 
-            # A genuine dashboard refresh reloads persisted data.
-            app.button(key="refresh_inventory").click().run()
+            # A full dashboard rerun reloads persisted data. The manual
+            # refresh button was intentionally removed in the KPI update.
+            app.run()
             self.assert_healthy(app)
             self.assertEqual(inventory.call_count, 2)
             self.assertEqual(retrieval.call_count, 2)

@@ -4,7 +4,10 @@ import logging
 
 import streamlit as st
 
-from business_logic.inventory_management import get_inventory
+from business_logic.inventory_management import (
+    get_inventory,
+    get_inventory_summary,
+)
 from business_logic.action_management import (
     retrieve_actions,
     save_action
@@ -33,6 +36,40 @@ ACTION_OPTIONS = [
     "Transfer to another dealership",
     "Review wholesale options"
 ]
+
+
+# --------------------------------------------------
+# Overall Inventory KPIs
+# --------------------------------------------------
+
+def render_inventory_kpis(summary: dict) -> None:
+    """Display the calculated KPIs without applying the vehicle filters."""
+    st.caption("Overall inventory · All vehicles")
+    total_col, aging_col, non_aging_col, rate_col = st.columns(4)
+
+    with total_col:
+        st.metric("Total Inventory", summary["total_count"], border=True)
+    with aging_col:
+        st.metric(
+            "Aging Stock",
+            summary["aging_count"],
+            border=True,
+            help="Vehicles in stock for more than 90 days.",
+        )
+    with non_aging_col:
+        st.metric(
+            "Non-aging Stock",
+            summary["non_aging_count"],
+            border=True,
+            help="Vehicles in stock for 90 days or less.",
+        )
+    with rate_col:
+        st.metric(
+            "Aging Rate",
+            f'{summary["aging_rate"]:.1f}%',
+            border=True,
+            help="Percentage of all vehicles that are aging.",
+        )
 
 
 # --------------------------------------------------
@@ -295,18 +332,8 @@ def render_dashboard() -> None:
 
     st.title("Intelligent Inventory Dashboard")
 
-    st.caption(
-        "Monitor vehicle inventory and manage proposed actions "
-        "for aging stock."
-    )
-
     if "editing_vin" not in st.session_state:
         st.session_state["editing_vin"] = None
-
-    st.button(
-        "Refresh Inventory",
-        key="refresh_inventory"
-    )
 
     reference_date = date.today()
 
@@ -316,6 +343,11 @@ def render_dashboard() -> None:
         all_vehicles = get_inventory(
             reference_date=reference_date
         )
+
+        # These KPIs always describe the entire inventory, not the
+        # filtered vehicle list. No extra repository access is required.
+        summary = get_inventory_summary(all_vehicles)
+        render_inventory_kpis(summary)
 
         selected_make, selected_model, selected_age = (
             render_filters(all_vehicles)
