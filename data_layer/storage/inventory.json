@@ -1,0 +1,66 @@
+[
+    {
+        "vin": "TEST0000000000001",
+        "make": "Toyota",
+        "model": "Camry",
+        "year": 2025,
+        "arrival_date": "2026-06-15",
+        "price": 28000
+    },
+    {
+        "vin": "TEST0000000000002",
+        "make": "Toyota",
+        "model": "Corolla",
+        "year": 2026,
+        "arrival_date": "2026-11-20",
+        "price": 22000
+    },
+    {
+        "vin": "TEST0000000000003",
+        "make": "Honda",
+        "model": "Civic",
+        "year": 2025,
+        "arrival_date": "2026-07-10",
+        "price": 25000
+    },
+    {
+        "vin": "TEST0000000000004",
+        "make": "Honda",
+        "model": "CR-V",
+        "year": 2026,
+        "arrival_date": "2026-12-01",
+        "price": 32000
+    },
+    {
+        "vin": "TEST0000000000005",
+        "make": "BMW",
+        "model": "320i",
+        "year": 2025,
+        "arrival_date": "2026-08-01",
+        "price": 45000
+    },
+    {
+        "vin": "TEST0000000000006",
+        "make": "BMW",
+        "model": "X3",
+        "year": 2026,
+        "arrival_date": "2026-10-15",
+        "price": 52000
+    },
+    {
+        "vin": "TEST0000000000007",
+        "make": "Mazda",
+        "model": "CX-5",
+        "year": 2025,
+        "arrival_date": "2026-09-19",
+        "price": 29000
+    },
+    {
+        "vin": "TEST0000000000008",
+        "make": "Mazda",
+        "model": "CX-5",
+        "year": 2025,
+        "arrival_date": "2026-09-18",
+        "price": 28500
+    }
+]

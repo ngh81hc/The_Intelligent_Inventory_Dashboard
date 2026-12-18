@@ -1,0 +1,86 @@
+"""Inventory retrieval, processing, and filtering."""
+from datetime import date
+
+from data_layer.repositories.inventory_repository import (
+    get_vehicles
+)
+
+from business_logic.aging_stock_identification import (
+    analyze_aging
+)
+
+
+def get_inventory(
+    make: str | None = None,
+    model: str | None = None,
+    min_age: int | None = None,
+    max_age: int | None = None,
+    reference_date: date | None = None
+) -> list[dict]:
+    """Retrieve, process, and filter inventory records."""
+
+    if reference_date is None:
+        reference_date = date.today()
+
+    # 1. Retrieve inventory records.
+    vehicles = get_vehicles()
+
+    # 2. Prepare input for aging analysis.
+    aging_input = [
+        {
+            "vin": vehicle["vin"],
+            "arrival_date": vehicle["arrival_date"]
+        }
+        for vehicle in vehicles
+    ]
+
+    # 3. Calculate stock age and aging status.
+    aging_results = analyze_aging(
+        aging_input,
+        reference_date
+    )
+
+    # 4. Map aging results by VIN.
+    aging_map = {
+        result["vin"]: result
+        for result in aging_results
+    }
+
+    # 5. Merge inventory and aging results.
+    processed_inventory = []
+
+    for vehicle in vehicles:
+
+        processed_vehicle = {
+            **vehicle,
+            **aging_map[vehicle["vin"]]
+        }
+
+        processed_inventory.append(processed_vehicle)
+
+    # 6. Apply filtering criteria.
+    if make:
+        processed_inventory = [
+            vehicle for vehicle in processed_inventory
+            if vehicle["make"] == make
+        ]
+
+    if model:
+        processed_inventory = [
+            vehicle for vehicle in processed_inventory
+            if vehicle["model"] == model
+        ]
+
+    if min_age is not None:
+        processed_inventory = [
+            vehicle for vehicle in processed_inventory
+            if vehicle["stock_age"] >= min_age
+        ]
+
+    if max_age is not None:
+        processed_inventory = [
+            vehicle for vehicle in processed_inventory
+            if vehicle["stock_age"] <= max_age
+        ]
+
+    return processed_inventory
