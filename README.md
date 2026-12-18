@@ -45,6 +45,13 @@ library, without pytest:
 ```cmd
 python -m unittest discover -s tests -v
 ```
+GenAI Collaboration
 
-The remaining pre-existing test scaffold files are reserved for additional
-coverage in subsequent revisions.
+Development workflow:
+1. Requirement & Change Impact Analysis
+2. Human–AI Solution Review
+3. Code Implementation
+4. Execute Core Regression Tests
+5. Analyze & Fix Test Failures
+6. Human Review & Approval
+7. GitHub Commit
