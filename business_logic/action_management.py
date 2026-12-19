@@ -9,6 +9,8 @@ from data_layer.repositories import action_repository
 LOGGER = logging.getLogger(__name__)
 
 
+# [RQ-1-3] [RQ-2-4] [RQ-3-2] [RQ-3-7] [RQ-5-5]
+# Delegate VIN-based retrieval to the repository and return its records.
 @observe("DF-02.1", "actions.retrieve")
 def retrieve_actions(
     vins: list[str] | None = None
@@ -18,6 +20,8 @@ def retrieve_actions(
     return action_repository.get_actions(vins)
 
 
+# [RQ-1-3] [RQ-2-4] [RQ-2-8] [RQ-3-3] [RQ-5-5]
+# Validate input, timestamp, and persist by VIN. Eligibility is controlled by the UI, not this API.
 @observe("DF-02.2", "actions.validate_and_save")
 def save_action(
     vin: str,

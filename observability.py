@@ -80,6 +80,8 @@ OPERATION_LABELS = {
 }
 
 
+# [RQ-5-2] [RQ-5-3] [RQ-5-4] [RQ-5-6]
+# Extract event fields and active correlation context for log formatting.
 def record_fields(record: logging.LogRecord) -> dict:
     """Capture structured fields while the operation context is active."""
     context = _CONTEXT.get()
@@ -120,6 +122,8 @@ def _single_line(value: object) -> str:
 class StructuredFormatter(logging.Formatter):
     """One readable, unpadded, multi-line block per chronological event."""
 
+    # [RQ-5-2] [RQ-5-3] [RQ-5-4] [RQ-5-6]
+    # Write structured timestamp, level, component, operation, outcome, CID, and applicable metrics.
     def format(self, record: logging.LogRecord) -> str:
         fields = record_fields(record)
         timestamp = fields["timestamp"].replace("T", " ").replace("+00:00", "Z")
@@ -198,6 +202,8 @@ def _interaction_event(
         _CONTEXT.reset(token)
 
 
+# [RQ-5-2] [RQ-5-4]
+# Establish the correlation ID for a user interaction.
 def begin_user_interaction(flow: str, operation: str, message: str,
                            component: str, *,
                            details: dict[str, str] | None = None) -> UserInteraction:
@@ -218,6 +224,8 @@ def finish_user_interaction(interaction: UserInteraction | None,
                            count, details)
 
 
+# [RQ-5-4]
+# Propagate the UI interaction ID into the associated operation.
 @contextmanager
 def interaction_scope(interaction: UserInteraction | None):
     """Share a UI event's ID with only the associated system operation(s)."""
@@ -226,6 +234,33 @@ def interaction_scope(interaction: UserInteraction | None):
         yield
     finally:
         _CORRELATION_OVERRIDE.reset(token)
+
+
+# [RQ-5-4]
+@contextmanager
+def request_correlation_scope():
+    """Reserve the CID for a root request, including requests without a UI click."""
+    correlation_id = _CORRELATION_OVERRIDE.get() or uuid4().hex
+    token = _CORRELATION_OVERRIDE.set(correlation_id)
+    try:
+        yield correlation_id
+    finally:
+        _CORRELATION_OVERRIDE.reset(token)
+
+
+# [RQ-5-4]
+@contextmanager
+def related_log_scope(correlation_id: str, flow: str, operation: str):
+    """Correlate later diagnostics without creating another measured operation.
+
+    Rendering takes place after the retrieval returns, so its diagnostics
+    are not nested calls of the completed request.
+    """
+    token = _CONTEXT.set(OperationContext(correlation_id, flow, operation, 0))
+    try:
+        yield
+    finally:
+        _CONTEXT.reset(token)
 
 
 class DailyLogHandler(logging.Handler):
@@ -275,6 +310,8 @@ class DailyLogHandler(logging.Handler):
                     return path
             sequence += 1
 
+    # [RQ-5-1] [RQ-5-2] [RQ-5-7]
+    # Persist structured events in local, UTC-dated and size-limited files.
     def emit(self, record: logging.LogRecord) -> None:
         try:
             self.directory.mkdir(parents=True, exist_ok=True)
@@ -290,6 +327,8 @@ class DailyLogHandler(logging.Handler):
             self.handleError(record)
 
 
+# [RQ-5-7]
+# Delete eligible log files whose last modification time is over seven days.
 def purge_expired_logs(
     directory: Path = LOG_DIR,
     now: datetime | None = None,
@@ -339,12 +378,16 @@ def _run_retention(directory: Path) -> None:
         )
 
 
+# [RQ-5-7]
+# Perform hourly local cleanup while the application process is running.
 def _retention_worker(directory: Path, stop: threading.Event) -> None:
     """Housekeeping continues even without Streamlit interactions."""
     while not stop.wait(CLEANUP_INTERVAL_SECONDS):
         _run_retention(directory)
 
 
+# [RQ-5-1] [RQ-5-2] [RQ-5-7]
+# Configure standard-library logging, local output, and startup/hourly retention.
 def configure_logging() -> None:
     """Start application logging once per process, despite Streamlit reruns."""
     global _CONFIGURED
@@ -383,6 +426,8 @@ def configure_logging() -> None:
         )
 
 
+# [RQ-5-3] [RQ-5-6]
+# Determine the applicable returned or persisted record count.
 def _completed_count(result: object) -> int | None:
     if isinstance(result, list):
         return len(result)
@@ -397,6 +442,9 @@ def _completed_count(result: object) -> int | None:
     return None
 
 
+# [RQ-5-1] [RQ-5-2] [RQ-5-3] [RQ-5-4] [RQ-5-5]
+# [RQ-5-6]
+# Observe component boundaries, propagate CID, and record completion duration/count/outcome.
 def observe(flow: str, operation: str):
     """Instrument a synchronous component boundary without changing its API.
 

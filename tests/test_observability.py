@@ -137,6 +137,128 @@ class TestOperationTracing(unittest.TestCase):
         self.assertEqual(warning["operation"], "inventory.repository.read")
 
 
+    def test_corrupt_image_warning_tracks_displayed_inventory_request(self):
+        """Exercise the real Streamlit image decoder and preserve flow isolation."""
+        app_path = Path(__file__).resolve().parents[1] / "app.py"
+        vin = "TEST0000000000001"
+        original_resolve = inventory_repository.resolve_image_reference
+
+        def assert_image_trace(root_count, *, has_user_interaction):
+            entries = self.capture.entries
+            roots = [e for e in self.completed()
+                     if e["operation"] == "inventory.request" and e["depth"] == 0]
+            self.assertEqual(len(roots), root_count)
+            warning = [e for e in entries
+                       if e["level"] == "WARNING"
+                       and "Vehicle image rendering failed" in e["message"]]
+            self.assertEqual(len(warning), 1)
+            self.assertEqual(warning[0]["flow"], "DF-01")
+            self.assertEqual(warning[0]["correlation_id"], roots[-1]["correlation_id"])
+            self.assertEqual(warning[0]["operation"], "inventory.image.render")
+            self.assertEqual(warning[0]["event"], "message")
+            self.assertEqual(warning[0]["depth"], 0)
+            self.assertNotIn("duration_ms", warning[0])
+            self.assertIn(vin, warning[0]["message"])
+            self.assertEqual(sum(e["operation"] == "inventory.summary"
+                                 for e in self.completed()), 1)
+            self.assertFalse(any(e["operation"] == "inventory.image.render"
+                                 for e in self.completed()))
+            retrieval = [e for e in self.completed() if e["operation"] == "actions.request"]
+            self.assertEqual(len(retrieval), 1)
+            self.assertEqual(retrieval[0]["flow"], "DF-02.1")
+            self.assertNotEqual(retrieval[0]["correlation_id"], roots[-1]["correlation_id"])
+            user = [e for e in entries if e["event"] == "user.started"]
+            self.assertEqual(len(user), int(has_user_interaction))
+            if user:
+                self.assertTrue(all(e["correlation_id"] == user[0]["correlation_id"]
+                                    for e in roots))
+            else:
+                self.assertEqual(len({e["correlation_id"] for e in roots}), root_count)
+            self.assertFalse(app.exception)
+            self.assertTrue(any(info.value == "Image unavailable" for info in app.info))
+            return roots[-1]["correlation_id"]
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            path.write_text("[]", encoding="utf-8")
+            broken = Path(directory) / "broken.jpg"
+            broken.write_bytes(b"not a valid JPEG")
+
+            def resolve(reference, storage_dir, vin="unknown"):
+                if vin == "TEST0000000000001":
+                    return str(broken)
+                return original_resolve(reference, storage_dir, vin)
+
+            with patch.object(inventory_repository, "resolve_image_reference",
+                              side_effect=resolve), \
+                 patch.object(action_repository, "get_actions",
+                              partial(action_repository.get_actions, path=path)), \
+                 patch.object(action_repository, "upsert_action",
+                              partial(action_repository.upsert_action, path=path)), \
+                 patch.object(obs, "configure_logging"), \
+                 patch.object(dashboard, "date") as fixed_date:
+                fixed_date.today.return_value = date(2026, 12, 19)
+                app = AppTest.from_file(str(app_path), default_timeout=30).run()
+                open_cid = assert_image_trace(1, has_user_interaction=True)
+
+                self.capture.entries.clear()
+                app.selectbox(key="filter_make").select("Toyota").run()
+                filter_cid = assert_image_trace(2, has_user_interaction=True)
+                self.assertNotEqual(open_cid, filter_cid)
+
+                self.capture.entries.clear()
+                app.run()
+                rerun_cid = assert_image_trace(2, has_user_interaction=False)
+                self.assertNotIn(rerun_cid, (open_cid, filter_cid))
+
+                self.capture.entries.clear()
+                app.button(key=f"edit_{vin}").click().run()
+                app.selectbox(key=f"draft_action_{vin}").select("Promote vehicle").run()
+                app.button(key=f"save_{vin}").click().run()
+                self.assertFalse(app.exception)
+                saved = [e for e in self.completed() if e["operation"] == "action.save_request"]
+                self.assertEqual(len(saved), 1)
+                self.assertEqual(saved[0]["flow"], "DF-02.2")
+                self.assertNotIn(saved[0]["correlation_id"], (open_cid, filter_cid, rerun_cid))
+                self.assertEqual(saved[0]["outcome"], "success")
+                self.assertEqual(json.loads(path.read_text())[0]["proposed_action"],
+                                 "Promote vehicle")
+
+                self.capture.entries.clear()
+                app.selectbox(key="filter_make").select("BMW").run()
+                self.assertFalse(app.exception)
+                self.assertFalse(any("Vehicle image rendering failed" in e["message"]
+                                     for e in self.capture.entries))
+                self.assertFalse(any(info.value == "Image unavailable" for info in app.info))
+
+    def test_request_and_related_log_scopes_restore_context_on_error(self):
+        interaction = obs.begin_user_interaction(
+            "DF-01", "ui.dashboard.open", "Open", "presentation.dashboard"
+        )
+        with obs.interaction_scope(interaction):
+            with obs.request_correlation_scope() as cid:
+                self.assertEqual(cid, interaction.correlation_id)
+                dashboard.request_inventory(reference_date=date(2026, 12, 19))
+                self.assertEqual(self.completed()[-1]["correlation_id"], cid)
+            self.assertEqual(obs._CORRELATION_OVERRIDE.get(), interaction.correlation_id)
+        self.assertIsNone(obs._CORRELATION_OVERRIDE.get())
+        self.assertIsNone(obs._CONTEXT.get())
+        logger = logging.getLogger("presentation.dashboard")
+        with self.assertRaises(RuntimeError):
+            with obs.related_log_scope(cid, "DF-01", "inventory.image.render"):
+                logger.warning("Image warning")
+                raise RuntimeError("Rendering error")
+        self.assertEqual(self.capture.entries[-1]["correlation_id"], cid)
+        self.assertIsNone(obs._CONTEXT.get())
+        self.assertIsNone(obs._CORRELATION_OVERRIDE.get())
+        with self.assertRaises(RuntimeError):
+            with obs.request_correlation_scope() as other_cid:
+                self.assertNotEqual(other_cid, cid)
+                raise RuntimeError("Retrieval error")
+        self.assertIsNone(obs._CORRELATION_OVERRIDE.get())
+        logger.warning("Unrelated warning")
+        self.assertIsNone(self.capture.entries[-1]["correlation_id"])
+
     def test_user_interactions_and_system_operations_share_correlation_id(self):
         app_path = Path(__file__).resolve().parents[1] / "app.py"
         camry, bmw = "TEST0000000000001", "TEST0000000000005"

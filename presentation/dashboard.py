@@ -9,6 +9,7 @@ import streamlit as st
 
 from observability import (
     observe, begin_user_interaction, finish_user_interaction, interaction_scope,
+    request_correlation_scope, related_log_scope,
 )
 
 from business_logic.inventory_management import (
@@ -103,16 +104,24 @@ ACTION_OPTIONS = [
 
 # The UI request starts the correlation ID. Business Logic and repositories
 # inherit it automatically through the synchronous call chain.
+# [RQ-1-1] [RQ-1-2] [RQ-1-5] [RQ-2-1] [RQ-3-1]
+# [RQ-3-4] [RQ-5-4] [RQ-5-5]
+# Start the observed DF-01 request across the UI/business boundary.
 @observe("DF-01", "inventory.request")
 def request_inventory(**criteria) -> list[dict]:
     return get_inventory(**criteria)
 
 
+# [RQ-1-3] [RQ-2-1] [RQ-3-2] [RQ-3-7] [RQ-5-4]
+# [RQ-5-5]
+# Start the observed DF-02.1 retrieval for visible VINs.
 @observe("DF-02.1", "actions.request")
 def request_actions(vins: list[str]) -> list[dict]:
     return retrieve_actions(vins)
 
 
+# [RQ-1-3] [RQ-2-1] [RQ-3-3] [RQ-5-4] [RQ-5-5]
+# Start the observed DF-02.2 save and return the operation result.
 @observe("DF-02.2", "action.save_request")
 def request_action_save(vin: str, proposed_action: str) -> dict:
     return save_action(vin, proposed_action)
@@ -199,6 +208,8 @@ def filter_changed(key: str, label: str) -> None:
     )
 
 
+# [RQ-1-1] [RQ-2-1]
+# Reset the three filter selections.
 def clear_inventory_filters() -> None:
     """Reset all three filter widgets before Streamlit reruns the page."""
     previous = filter_log_details()
@@ -211,6 +222,8 @@ def clear_inventory_filters() -> None:
     )
 
 
+# [RQ-1-1] [RQ-2-1] [RQ-3-1] [RQ-3-4]
+# Render make/model/age criteria and reset incompatible model selection.
 def render_filters(vehicles: list[dict]) -> tuple:
     """Render inventory filtering controls."""
 
@@ -310,10 +323,14 @@ def action_log_details(vin: str, vehicle_label: str) -> dict[str, str]:
     }
 
 
+# [RQ-2-1] [RQ-3-8]
+# Look up the saved action in the UI snapshot by VIN.
 def current_action_value(vin: str) -> str | None:
     return st.session_state["action_map"].get(vin, {}).get("proposed_action")
 
 
+# [RQ-1-3] [RQ-2-1] [RQ-3-9]
+# Initialize the draft when an eligible vehicle control invokes this callback.
 def start_action_edit(vin: str, vehicle_label: str) -> None:
     """Open one action editor and lock the other eligible vehicle controls."""
     if st.session_state.get("editing_vin") is not None:
@@ -336,6 +353,8 @@ def start_action_edit(vin: str, vehicle_label: str) -> None:
     refresh_action_controls()
 
 
+# [RQ-2-1] [RQ-3-9]
+# Discard the draft without persisting an action.
 def cancel_action_edit(vin: str, vehicle_label: str) -> None:
     """Discard the draft without modifying the persisted action."""
     if st.session_state.get("editing_vin") != vin:
@@ -375,6 +394,8 @@ def action_selection_changed(vin: str, vehicle_label: str) -> None:
     finish_user_interaction(interaction)
 
 
+# [RQ-1-3] [RQ-2-1] [RQ-3-3] [RQ-3-9]
+# Submit the selected draft, handle the outcome, and update UI state only on success.
 def persist_action_edit(vin: str, vehicle_label: str) -> None:
     """Save the active draft once and update the Action UI state."""
     if st.session_state.get("editing_vin") != vin:
@@ -419,6 +440,9 @@ def persist_action_edit(vin: str, vehicle_label: str) -> None:
     refresh_action_controls()
 
 
+# [RQ-1-3] [RQ-1-6] [RQ-2-1] [RQ-2-12] [RQ-3-6]
+# [RQ-3-8] [RQ-3-9]
+# Apply the DF-01 aging snapshot to the action controls; render the saved action and edit/select/save/cancel states.
 def render_action_controls(
     vehicle: dict,
     action_available: bool
@@ -510,6 +534,9 @@ def render_action_controls(
 # --------------------------------------------------
 
 
+# [RQ-1-1] [RQ-2-1] [RQ-2-11] [RQ-3-1] [RQ-3-5]
+# [RQ-5-4] [RQ-5-6]
+# Render the local image path or display a placeholder; log rendering failures.
 def render_vehicle_image(vehicle: dict) -> None:
     """Render a resolved image reference, or a non-blocking placeholder."""
     image_path = vehicle.get("image_path")
@@ -531,9 +558,13 @@ def render_vehicle_image(vehicle: dict) -> None:
 
 
 
+# [RQ-1-1] [RQ-1-2] [RQ-2-1] [RQ-3-1] [RQ-3-5]
+# [RQ-5-4]
+# Render record fields, stock age, aging badge, and individual action controls.
 def render_vehicle(
     vehicle: dict,
-    action_available: bool
+    action_available: bool,
+    inventory_cid: str,
 ) -> None:
     """Render an individual vehicle inventory record."""
 
@@ -545,7 +576,8 @@ def render_vehicle(
         )
 
         with image_col:
-            render_vehicle_image(vehicle)
+            with related_log_scope(inventory_cid, "DF-01", "inventory.image.render"):
+                render_vehicle_image(vehicle)
 
         with info_col:
 
@@ -584,6 +616,8 @@ def render_vehicle(
 # Main Dashboard
 # --------------------------------------------------
 
+# [RQ-1-5] [RQ-2-9] [RQ-2-11]
+# Render the local UI shell and workspace; no separate backend interface.
 def render_dashboard() -> None:
     """Render the dashboard shell and its scrollable vehicle workspace."""
     st.html(Path(__file__).with_name("styles.css"))
@@ -593,6 +627,10 @@ def render_dashboard() -> None:
         render_inventory_workspace()
 
 
+# [RQ-1-1] [RQ-1-2] [RQ-1-3] [RQ-1-6] [RQ-2-1]
+# [RQ-2-12] [RQ-3-1] [RQ-3-2] [RQ-3-4] [RQ-3-7]
+# [RQ-3-8] [RQ-5-4]
+# Orchestrate DF-01, then DF-02.1; associate actions by VIN and reset ineligible editors.
 def render_inventory_workspace() -> None:
     """Keep overview and inventory controls above the scrolling list."""
 
@@ -612,7 +650,8 @@ def render_inventory_workspace() -> None:
 
         # Retrieve inventory through Business Logic.
         try:
-            all_vehicles = request_inventory(reference_date=reference_date)
+            with request_correlation_scope() as inventory_cid:
+                all_vehicles = request_inventory(reference_date=reference_date)
         except (OSError, ValueError, KeyError, TypeError):
             render_dashboard_banner([])
             st.error("Unable to retrieve inventory data.")
@@ -638,21 +677,22 @@ def render_inventory_workspace() -> None:
                 vehicles = all_vehicles
 
             else:
-                vehicles = request_inventory(
-                    make=(
-                        None
-                        if selected_make == ALL
-                        else selected_make
-                    ),
-                    model=(
-                        None
-                        if selected_model == ALL
-                        else selected_model
-                    ),
-                    min_age=min_age,
-                    max_age=max_age,
-                    reference_date=reference_date
-                )
+                with request_correlation_scope() as inventory_cid:
+                    vehicles = request_inventory(
+                        make=(
+                            None
+                            if selected_make == ALL
+                            else selected_make
+                        ),
+                        model=(
+                            None
+                            if selected_model == ALL
+                            else selected_model
+                        ),
+                        min_age=min_age,
+                        max_age=max_age,
+                        reference_date=reference_date
+                    )
 
         except (OSError, ValueError, KeyError, TypeError):
             st.error("Unable to retrieve inventory data.")
@@ -753,7 +793,7 @@ def render_inventory_workspace() -> None:
                         st.info("No vehicles match the selected filters.")
                     else:
                         for vehicle in vehicles:
-                            render_vehicle(vehicle, action_available)
+                            render_vehicle(vehicle, action_available, inventory_cid)
         with overview_col:
             with st.container(key="overview_panel", border=True, gap=None):
                 st.html('<div class="inventory-overview-header">Overview</div>')

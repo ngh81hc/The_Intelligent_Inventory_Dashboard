@@ -11,6 +11,8 @@ INVENTORY_PATH = STORAGE_DIR / "inventory.json"
 SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 
+# [RQ-1-4] [RQ-2-5] [RQ-2-10] [RQ-2-11] [RQ-5-6]
+# Resolve relative image references within storage; warn and return None for missing/invalid references.
 def resolve_image_reference(
     reference: str | None,
     storage_dir: Path,
@@ -55,6 +57,9 @@ def resolve_image_reference(
         return None
 
 
+# [RQ-1-4] [RQ-1-5] [RQ-1-6] [RQ-2-5] [RQ-2-7]
+# [RQ-2-9] [RQ-2-10] [RQ-3-4] [RQ-5-5]
+# Read inventory JSON without mutation and return vehicle fields with resolved local image paths.
 @observe("DF-01", "inventory.repository.read")
 def get_vehicles(path: Path = INVENTORY_PATH) -> list[dict]:
     """Retrieve inventory records with resolved local image references."""

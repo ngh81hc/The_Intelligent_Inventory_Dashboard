@@ -11,6 +11,9 @@ from business_logic.aging_stock_identification import (
 )
 
 
+# [RQ-1-1] [RQ-1-2] [RQ-1-5] [RQ-2-2] [RQ-2-11]
+# [RQ-3-1] [RQ-3-4] [RQ-5-5]
+# Retrieve, analyze age, merge by VIN, filter, and return records with image references.
 @observe("DF-01", "inventory.process")
 def get_inventory(
     make: str | None = None,

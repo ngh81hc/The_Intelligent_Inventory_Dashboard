@@ -1,64 +1,87 @@
-# Intelligent Inventory Dashboard
-
-Scenario B — Frontend Implementation  
+# Intelligent Inventory Dashboard — Frontend Implementation  
 Architecture design baseline: V5.5
 
-A Streamlit dashboard with mock local inventory, stock-age classification,
-filters and proposed action persistence. The sample inventory contains 40
-stock units with unique VINs, 25 distinct make/model combinations, and 25
-unique illustrative model images across 12 makes. Each make has 2–4 units;
-15 models have a second stock unit with its own VIN, price and arrival date.
-The dataset is static and reproducible rather than randomized on each refresh.
+## Overview
 
-The dashboard uses the approved right-hand overview layout (UI Revision 15,
-with the navy header, brand logos and final Edit/Propose labels). It shows four equal-height vehicle cards
-alongside the four KPI cards on supported desktop viewports. The inventory
-list scrolls independently of the filters and overview. Stock age and status
-share a single row, as do the proposed action and its button. Filter labels
-sit beside the controls; the native editor keeps its selection and Save/Cancel
-buttons in the same card. Desktop browser smoke checks confirmed four complete aligned rows at 1280 × 720, 1510 × 786, 1600 × 830 and 1920 × 900 CSS pixels, including during editing. Smaller viewports use ordinary page scrolling; the right-hand overview moves above the list below 1200 CSS pixels.
+A Streamlit dashboard designed to help dealership managers monitor vehicle inventory, identify aging stock and manage proposed actions (UI Revision 15). The backend is mocked using local JSON data; vehicle inventory is read from local storage, and proposed actions are persisted locally by VIN.
 
-### Proposed actions
+Sample inventory:
 
-| State | Display | Control |
+- Contains 40 stock units with unique VINs, 25 distinct make/model combinations, and 25 unique illustrative model images across 12 makes.
+- Each make has 2–4 units, and 15 models models have a second stock unit with its own VIN, price and arrival date.
+- The dataset is static and reproducible rather than randomized on each refresh. Stock age is calculated on demand.
+
+## Key Features
+
+- Vehicle inventory visualization with representative, AI-generated model images.
+- Inventory filtering by make, model and stock age.
+- Automatic identification of aging stock exceeding 90 days.
+- Overview of total inventory, aging stock, non-aging stock and aging rate.
+- Proposed action creation, editing and local persistence for aging vehicles only.
+- Action selection, saving and cancellation; an explicit blank action represents no proposed action.
+- Lightweight logging, metrics and correlation-based tracing.
+- Automated regression testing.
+
+## Setup & Execution (Windows)
+
+### Prerequisites
+
+| Software / Technology | Version | Purpose |
 | --- | --- | --- |
-| Aging, action saved | Saved action | Edit |
-| Aging, no record or blank action | Not yet (red) | Propose |
-| Non-aging | No action required | None |
+| Windows | Windows 10 / 11 | Operating environment |
+| Python | 3.12.x (recommended; automated tests verified with 3.12.16) | Application runtime |
+| pip | Bundled with Python | Dependency management |
+| Streamlit | >= 1.68.0, < 2.0 | Web application framework |
+| pytest | Version not pinned in requirements.txt | Automated test execution |
+| Web browser | Modern browser | Dashboard access |
 
-In the editor, `None (No action)` is an explicit selection mapped to an
-empty string in `actions.json`. It is saved through the existing
-VIN-specific upsert operation. A missing selection and whitespace-only
-values remain invalid. Cancel leaves persisted data unchanged. No separate
-Delete operation or storage schema change is required.
+Visual Studio Code and Git are optional development tools and are not required to execute the application.
 
-## Run locally (Windows)
+No external database, backend server, Node.js, or additional monitoring infrastructure is required. Streamlit and pytest are installed from requirements.txt; no separate installation is needed.
 
-From the project root, using an existing Python environment:
+### Environment Setup
+
+Open Command Prompt (CMD) in the project root, where app.py and requirements.txt are located. Verify the Python installation:
+
+```cmd
+python --version
+```
+
+Create a Python virtual environment if one has not already been set up:
+
+```cmd
+python -m venv .venv
+```
+
+Activate the environment:
+
+```cmd
+.venv\Scripts\activate.bat
+```
+
+Install the required dependencies:
 
 ```cmd
 python -m pip install -r requirements.txt
+```
+
+Use the same Python environment for installation, application execution and testing.
+
+### Application Execution
+
+Start the application:
+
+```cmd
 python -m streamlit run app.py
 ```
 
-Use the same Python environment for dependency installation and execution.
+Access the dashboard at:
 
-## Vehicle image references
+```text
+http://localhost:8501
+```
 
-- `data_layer/storage/inventory.json` stores a relative `image_ref` per record.
-- `data_layer/storage/vehicle_images/` contains representative, AI-generated
-  model images. These are illustrative mock assets, not photographs of
-  specific vehicles or evidence of vehicle condition. Two units of the same
-  make/model share the model's representative image reference; their actions
-  and aging status remain independent by VIN.
-- Inventory Repository resolves references to local renderable `image_path`
-  values, restricted to the vehicle image directory.
-- Inventory Management passes the reference through with the processed record;
-  the dashboard renders it with Streamlit. Missing or invalid references
-  produce a warning and an "Image unavailable" fallback instead of stopping
-  the inventory display.
-
-The repository and storage schema remain unchanged. Action Management accepts an intentional blank string as the only new valid input.
+To stop the application, press Ctrl + C in the terminal.
 
 ## Observability
 
@@ -89,7 +112,7 @@ identifies its lifecycle stage. `CID` is a correlation ID shared by related
 events, while `Depth` identifies the nesting level (0 = root, 1 or greater =
 nested component). Non-applicable fields are omitted or displayed as `-`.
 The same CID remains in every related block, even if events are interleaved.
-Search for a CID in VS Code to reconstruct a flow.
+Search for a CID in a text editor (e.g. VS Code) to reconstruct a flow.
 
 ### Log levels and outcomes
 
@@ -147,43 +170,6 @@ their original format.
 | Save | Vehicle, masked VIN, PreviousAction (saved value) and NewAction (attempted value at start/failure, confirmed persisted value on success). |
 | Cancel | Vehicle, masked VIN, CurrentAction (unchanged saved value) and DraftAction (discarded selection). |
 
-For example, a successful filter request can be recorded as:
-
-```text
-[2026-12-19 13:30:01.162Z] [INFO] [DF-01] [Dashboard UI]
-Operation=ui.filter.apply
-Event=user.completed
-Message=User applied inventory filters
-Filter=Make
-SelectedValue=BMW
-Make=BMW
-Model=All
-StockAge=All
-Outcome=SUCCESS
-CID=69c68517ed5c4583ab61ec9de9d4cf06
-Depth=0
-Duration=4.820ms
-RecordCount=4
-```
-
-Filter completion reports the effective criteria after automatic model
-resets, rather than the possibly stale initial widget snapshot. The
-result count is recorded only after the inventory request completes;
-`SKIPPED` retains the superseded request and does not claim it was applied.
-
-`Not yet` represents an absent or blank saved action, `No selection`
-represents an unselected draft, and `None (No action)` is the explicit
-blank choice in the editor. A blank choice successfully persisted is logged
-as `NewAction=Not yet`. Selecting or cancelling an action does not save it.
-A completed Save reports `SUCCESS` only after confirmed persistence;
-failure retains the attempted choice and reports `FAILURE`. These events
-log the known dropdown action labels only. Unknown legacy action text is
-represented by `[Custom action omitted]`; complete vehicle records and
-full VINs are not included in the added UI context. The six-character VIN
-suffix distinguishes mock stock units; it is not necessarily unique in a
-production dataset. UI detail values are escaped to remain single-line.
-
-
 ### Metrics and tracing
 
 | Pillar | Implementation |
@@ -213,36 +199,17 @@ unnecessary. Tracing is local rather than distributed.
 | Retention | Delete eligible files when their last modification time is strictly more than seven days old. |
 | Cleanup schedule | At application startup and hourly while running, including idle periods. |
 
-For example, `dashboard-2026-12-19-001.log` rolls over to
-`dashboard-2026-12-19-002.log` when the next event would exceed 1 MiB.
-A restart resumes the latest numbered file if there is sufficient space.
-Each event stays intact in one file and UTF-8 bytes, including line breaks,
-are counted before writing. An exceptionally oversized message is replaced
-by a clear omission marker while retaining the event's structured fields.
-If the resulting event cannot fit, a logging error is reported without
-writing an oversized file. Console logging remains independent.
-
-This limit was chosen to provide headroom for the local demo while
-keeping individual files easy to open and inspect. Detailed user activity
-fields increase the size of UI events; additional files are created
-automatically if usage exceeds the limit. No total-directory quota
-is imposed. Legacy dashboard log filename formats remain eligible for the
-same retention policy but are not appended to. Unrelated files, data JSON,
-directories and symbolic links are not deletion targets. Cleanup runs only
-while the app process is running; expired files are removed at the next
-startup. Since retention is file-based, older entries may remain until
-their file's latest modification ages out, plus the cleanup interval.
-File-logging errors do not block dashboard functionality. This is a
-single-process local demo design, not a multi-process production log service.
-
 ## Run tests
+
+Run the automated regression suite from the project root:
 
 ```cmd
 python -m pytest -q
 ```
 
-The vehicle-image and related regression tests can also run using the standard
-library, without pytest:
+The suite covers business logic, repositories, data processing, UI behavior and observability. The latest automated regression run recorded 71 passing tests in the Python 3.12 environment.
+
+Alternatively, run the existing unittest-based suite using Python's standard-library test runner:
 
 ```cmd
 python -m unittest discover -s tests -v
@@ -250,11 +217,29 @@ python -m unittest discover -s tests -v
 
 ## GenAI Collaboration
 
-Development workflow:
+The collaboration approach and GenAI utilization techniques are described in **System Design Document V1.2, Section 6 — GenAI Collaboration in Design Phase**.
+
+During implementation, the same principles were applied through a controlled, iterative development process. The following highlights capture practical challenges, human decisions and lessons learned when developing software with GenAI.
+
+### Development Highlights & Lessons Learned
+
+| Area | Practical Challenge | Approach & Outcome |
+| --- | --- | --- |
+| General | AI-generated outputs may vary in consistency, structure, depth of analysis and adherence to project constraints across interactions. | Used role-based instructions, a structured problem-solving workflow and recurring output formats to guide GenAI. The workflow includes requirement analysis, clarification of ambiguities, evaluation of alternatives, assessment of change impacts, and human review before finalizing solutions. Expected outputs cover advantages, disadvantages, risks and trade-offs. This helps improve output consistency, predictability and engineering decision quality. |
+| Managing AI-Generated Code Variation | AI-generated changes could introduce extensive modifications and unintended regressions. | Adopted incremental development, established a Core Regression suite and required changes to be verified before approval. |
+| UI/UX Development | Generated layouts did not consistently meet visual expectations. | Introduced a design-preview and approval process before implementation to avoid unnecessary code changes and rework. |
+| Verification Beyond Automated Tests | A UI layout change resulted in vehicle cards not being displayed correctly. | Combined automated regression testing with browser-based verification and human visual review. |
+| Operational Observability | Initial technical logs did not sufficiently describe actual dealer interactions. | Reviewed runtime logs from the user's perspective and refined the implementation to capture filter criteria, action changes and persistence outcomes. |
+| Change Governance | Frequent AI-assisted modifications increased the risk of losing control over the implementation baseline. | Used incremental GitHub commits following verification and human approval plus versioning for UI, System Architecture and System Design Document|
+
+### Development Workflow
+
 1. Requirement & Change Impact Analysis
 2. Human–AI Solution Review
-3. Code Implementation
+3. AI-Assisted Code Implementation
 4. Execute Core Regression Tests
 5. Analyze & Fix Test Failures
 6. Human Review & Approval
 7. GitHub Commit
+
+The key lesson was that effective GenAI-assisted development requires more than generating functional code. It requires clear engineering constraints, critical evaluation, incremental verification and human ownership of final decisions.

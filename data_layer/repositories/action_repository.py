@@ -11,6 +11,9 @@ ACTION_PATH = (
 )
 
 
+# [RQ-1-3] [RQ-1-5] [RQ-1-6] [RQ-2-4] [RQ-2-6]
+# [RQ-2-8] [RQ-3-2] [RQ-3-7] [RQ-5-5]
+# Read all or VIN-filtered records; a missing action file returns an empty list.
 @observe("DF-02.1", "actions.repository.read")
 def get_actions(
     vins: list[str] | None = None,
@@ -33,6 +36,9 @@ def get_actions(
     return actions
 
 
+# [RQ-1-3] [RQ-1-4] [RQ-1-6] [RQ-2-6] [RQ-2-8]
+# [RQ-3-3] [RQ-5-5]
+# Insert or replace a record by VIN and persist via atomic file replacement.
 @observe("DF-02.2", "actions.repository.upsert")
 def upsert_action(
     record: dict,
