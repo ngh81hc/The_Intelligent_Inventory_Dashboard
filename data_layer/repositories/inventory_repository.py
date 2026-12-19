@@ -1,4 +1,5 @@
 """Read access to mock vehicle records and their local image references."""
+from observability import observe
 import json
 import logging
 from pathlib import Path, PureWindowsPath
@@ -54,6 +55,7 @@ def resolve_image_reference(
         return None
 
 
+@observe("DF-01", "inventory.repository.read")
 def get_vehicles(path: Path = INVENTORY_PATH) -> list[dict]:
     """Retrieve inventory records with resolved local image references."""
     path = Path(path)

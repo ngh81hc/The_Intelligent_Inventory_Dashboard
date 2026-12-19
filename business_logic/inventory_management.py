@@ -1,4 +1,5 @@
 """Inventory retrieval, processing, and filtering."""
+from observability import observe
 from datetime import date
 
 from data_layer.repositories.inventory_repository import (
@@ -10,6 +11,7 @@ from business_logic.aging_stock_identification import (
 )
 
 
+@observe("DF-01", "inventory.process")
 def get_inventory(
     make: str | None = None,
     model: str | None = None,
@@ -87,6 +89,7 @@ def get_inventory(
 
 
 
+@observe("DF-01", "inventory.summary")
 def get_inventory_summary(vehicles: list[dict]) -> dict:
     """Calculate overall KPIs from already-processed inventory records.
 

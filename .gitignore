@@ -17,3 +17,6 @@ htmlcov/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Generated local observability logs
+/logs/

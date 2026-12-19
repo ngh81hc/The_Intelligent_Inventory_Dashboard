@@ -1,4 +1,5 @@
 """Stock age calculation and aging classification."""
+from observability import observe
 from datetime import date
 
 
@@ -16,6 +17,7 @@ def calculate_stock_age(
     return (reference_date - arrival).days
 
 
+@observe("DF-01", "aging.analyze")
 def analyze_aging(
     vehicles: list[dict],
     reference_date: date

@@ -1,9 +1,15 @@
 """Proposed action retrieval, validation, and persistence."""
+import logging
+
+from observability import observe
 from datetime import datetime, timezone
 
 from data_layer.repositories import action_repository
 
+LOGGER = logging.getLogger(__name__)
 
+
+@observe("DF-02.1", "actions.retrieve")
 def retrieve_actions(
     vins: list[str] | None = None
 ) -> list[dict]:
@@ -12,6 +18,7 @@ def retrieve_actions(
     return action_repository.get_actions(vins)
 
 
+@observe("DF-02.2", "actions.validate_and_save")
 def save_action(
     vin: str,
     proposed_action: str
@@ -21,6 +28,7 @@ def save_action(
     # 1. Validate action input. An intentional empty string clears the action;
     # None (no selection) and whitespace-only input remain invalid.
     if not isinstance(vin, str) or not vin.strip():
+        LOGGER.warning("Action validation rejected: missing or invalid VIN")
         return {
             "success": False,
             "message": "VIN is required.",
@@ -31,6 +39,7 @@ def save_action(
         not isinstance(proposed_action, str)
         or (proposed_action != "" and not proposed_action.strip())
     ):
+        LOGGER.warning("Action validation rejected: missing or invalid selection")
         return {
             "success": False,
             "message": "Please select a proposed action.",
@@ -56,7 +65,8 @@ def save_action(
             "record": saved_record
         }
 
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        LOGGER.error("Action persistence failed", extra={"error_type": type(exc).__name__})
         return {
             "success": False,
             "message": "Unable to save the proposed action.",

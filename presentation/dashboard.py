@@ -7,6 +7,10 @@ from pathlib import Path
 
 import streamlit as st
 
+from observability import (
+    observe, begin_user_interaction, finish_user_interaction, interaction_scope,
+)
+
 from business_logic.inventory_management import (
     get_inventory,
     get_inventory_summary,
@@ -97,6 +101,24 @@ ACTION_OPTIONS = [
 ]
 
 
+# The UI request starts the correlation ID. Business Logic and repositories
+# inherit it automatically through the synchronous call chain.
+@observe("DF-01", "inventory.request")
+def request_inventory(**criteria) -> list[dict]:
+    return get_inventory(**criteria)
+
+
+@observe("DF-02.1", "actions.request")
+def request_actions(vins: list[str]) -> list[dict]:
+    return retrieve_actions(vins)
+
+
+@observe("DF-02.2", "action.save_request")
+def request_action_save(vin: str, proposed_action: str) -> dict:
+    return save_action(vin, proposed_action)
+
+
+
 # --------------------------------------------------
 # Overall Inventory KPIs
 # --------------------------------------------------
@@ -149,8 +171,24 @@ def render_sidebar() -> None:
 # Inventory Filters
 # --------------------------------------------------
 
+def queue_inventory_interaction(operation: str, message: str) -> None:
+    """Keep the callback's trace ID for the next inventory rerun."""
+    previous = st.session_state.pop("pending_inventory_interaction", None)
+    finish_user_interaction(previous, outcome="skipped")
+    st.session_state["pending_inventory_interaction"] = begin_user_interaction(
+        "DF-01", operation, message, __name__
+    )
+
+
+def filter_changed(key: str, label: str) -> None:
+    queue_inventory_interaction(
+        "ui.filter.apply", f"Apply filter: {label}={st.session_state[key]}"
+    )
+
+
 def clear_inventory_filters() -> None:
     """Reset all three filter widgets before Streamlit reruns the page."""
+    queue_inventory_interaction("ui.filter.clear", "Clear filters")
     for key in ("filter_make", "filter_model", "filter_age"):
         st.session_state[key] = ALL
 
@@ -170,7 +208,9 @@ def render_filters(vehicles: list[dict]) -> tuple:
         selected_make = st.selectbox(
             "Make",
             makes,
-            key="filter_make"
+            key="filter_make",
+            on_change=filter_changed,
+            args=("filter_make", "Make"),
         )
 
     available_models = sorted({
@@ -190,14 +230,18 @@ def render_filters(vehicles: list[dict]) -> tuple:
         selected_model = st.selectbox(
             "Model",
             models,
-            key="filter_model"
+            key="filter_model",
+            on_change=filter_changed,
+            args=("filter_model", "Model"),
         )
 
     with age_col:
         selected_age = st.selectbox(
             "Stock Age",
             list(AGE_FILTERS.keys()),
-            key="filter_age"
+            key="filter_age",
+            on_change=filter_changed,
+            args=("filter_age", "Stock Age"),
         )
 
     with clear_col:
@@ -232,9 +276,14 @@ def start_action_edit(vin: str) -> None:
         return
 
     existing = st.session_state["action_map"].get(vin, {})
+    verb = "Edit" if existing.get("proposed_action") else "Propose"
+    interaction = begin_user_interaction(
+        "UI", f"ui.action.{verb.lower()}", f"Click {verb} (VIN ending {vin[-6:]})", __name__
+    )
     st.session_state[f"draft_action_{vin}"] = existing.get("proposed_action") or None
     st.session_state["editing_vin"] = vin
     st.session_state.pop("action_error", None)
+    finish_user_interaction(interaction)
     refresh_action_controls()
 
 
@@ -243,9 +292,26 @@ def cancel_action_edit(vin: str) -> None:
     if st.session_state.get("editing_vin") != vin:
         return
 
+    interaction = begin_user_interaction(
+        "UI", "ui.action.cancel", f"Click Cancel (VIN ending {vin[-6:]})", __name__
+    )
     st.session_state["editing_vin"] = None
     st.session_state.pop("action_error", None)
+    finish_user_interaction(interaction)
     refresh_action_controls()
+
+
+def action_selection_changed(vin: str) -> None:
+    selection = st.session_state.get(f"draft_action_{vin}")
+    label = (
+        "Clear selection" if selection is None else
+        "Select blank action" if selection == BLANK_ACTION_OPTION else
+        "Select proposed action"
+    )
+    interaction = begin_user_interaction(
+        "UI", "ui.action.select", f"{label} (VIN ending {vin[-6:]})", __name__
+    )
+    finish_user_interaction(interaction)
 
 
 def persist_action_edit(vin: str) -> None:
@@ -255,9 +321,18 @@ def persist_action_edit(vin: str) -> None:
 
     selected_action = st.session_state.get(f"draft_action_{vin}")
     proposed_action = "" if selected_action == BLANK_ACTION_OPTION else selected_action
-    result = save_action(vin, proposed_action)
+    interaction = begin_user_interaction(
+        "DF-02.2", "ui.action.save", f"Click Save (VIN ending {vin[-6:]})", __name__
+    )
+    try:
+        with interaction_scope(interaction):
+            result = request_action_save(vin, proposed_action)
+    except Exception:
+        finish_user_interaction(interaction, outcome="failure", count=0)
+        raise
 
     if not result["success"]:
+        finish_user_interaction(interaction, outcome="failure", count=0)
         st.session_state["action_error"] = result["message"]
         # Leave the draft open; its own fragment reruns automatically.
         return
@@ -266,6 +341,7 @@ def persist_action_edit(vin: str) -> None:
     st.session_state["editing_vin"] = None
     st.session_state.pop("action_error", None)
     st.session_state["action_feedback"] = (vin, result["message"])
+    finish_user_interaction(interaction, count=1)
     refresh_action_controls()
 
 
@@ -302,6 +378,8 @@ def render_action_controls(
             key=f"draft_action_{vin}",
             placeholder="Select an action",
             label_visibility="collapsed",
+            on_change=action_selection_changed,
+            args=(vin,),
         )
 
         save_col, cancel_col = st.columns(2)
@@ -446,53 +524,65 @@ def render_inventory_workspace() -> None:
     if "editing_vin" not in st.session_state:
         st.session_state["editing_vin"] = None
 
-    reference_date = date.today()
-
-    # Retrieve inventory through Business Logic.
-    try:
-        all_vehicles = get_inventory(reference_date=reference_date)
-    except (OSError, ValueError, KeyError, TypeError):
-        render_dashboard_banner([])
-        st.error("Unable to retrieve inventory data.")
-        return
-
-    render_dashboard_banner(all_vehicles)
-    try:
-        # These KPIs always describe the entire inventory, not the
-        # filtered vehicle list. No extra repository access is required.
-        summary = get_inventory_summary(all_vehicles)
-        with st.container(key="inventory_header", border=True, gap=None):
-            selected_make, selected_model, selected_age = render_filters(all_vehicles)
-
-        min_age, max_age = AGE_FILTERS[selected_age]
-
-        if (
-            selected_make == ALL
-            and selected_model == ALL
-            and selected_age == ALL
-        ):
-            vehicles = all_vehicles
-
-        else:
-            vehicles = get_inventory(
-                make=(
-                    None
-                    if selected_make == ALL
-                    else selected_make
-                ),
-                model=(
-                    None
-                    if selected_model == ALL
-                    else selected_model
-                ),
-                min_age=min_age,
-                max_age=max_age,
-                reference_date=reference_date
+    interaction = st.session_state.pop("pending_inventory_interaction", None)
+    if not st.session_state.get("dashboard_opened"):
+        st.session_state["dashboard_opened"] = True
+        if interaction is None:
+            interaction = begin_user_interaction(
+                "DF-01", "ui.dashboard.open", "Open dashboard", __name__
             )
+    with interaction_scope(interaction):
+        reference_date = date.today()
 
-    except (OSError, ValueError, KeyError, TypeError):
-        st.error("Unable to retrieve inventory data.")
-        return
+        # Retrieve inventory through Business Logic.
+        try:
+            all_vehicles = request_inventory(reference_date=reference_date)
+        except (OSError, ValueError, KeyError, TypeError):
+            render_dashboard_banner([])
+            st.error("Unable to retrieve inventory data.")
+            finish_user_interaction(interaction, outcome="failure", count=0)
+            return
+
+        render_dashboard_banner(all_vehicles)
+        try:
+            # These KPIs always describe the entire inventory, not the
+            # filtered vehicle list. No extra repository access is required.
+            summary = get_inventory_summary(all_vehicles)
+            with st.container(key="inventory_header", border=True, gap=None):
+                selected_make, selected_model, selected_age = render_filters(all_vehicles)
+
+            min_age, max_age = AGE_FILTERS[selected_age]
+
+            if (
+                selected_make == ALL
+                and selected_model == ALL
+                and selected_age == ALL
+            ):
+                vehicles = all_vehicles
+
+            else:
+                vehicles = request_inventory(
+                    make=(
+                        None
+                        if selected_make == ALL
+                        else selected_make
+                    ),
+                    model=(
+                        None
+                        if selected_model == ALL
+                        else selected_model
+                    ),
+                    min_age=min_age,
+                    max_age=max_age,
+                    reference_date=reference_date
+                )
+
+        except (OSError, ValueError, KeyError, TypeError):
+            st.error("Unable to retrieve inventory data.")
+            finish_user_interaction(interaction, outcome="failure", count=0)
+            return
+
+    finish_user_interaction(interaction, count=len(vehicles))
 
     # Cancel editing if the selected vehicle is no
     # longer visible or eligible.
@@ -513,7 +603,7 @@ def render_inventory_workspace() -> None:
 
         vins = [vehicle["vin"] for vehicle in vehicles]
 
-        actions = retrieve_actions(vins) if vins else []
+        actions = request_actions(vins) if vins else []
 
         action_map = {
             action["vin"]: action

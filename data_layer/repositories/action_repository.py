@@ -1,4 +1,5 @@
 """Read and write access to proposed action records."""
+from observability import observe
 import json
 from pathlib import Path
 
@@ -10,6 +11,7 @@ ACTION_PATH = (
 )
 
 
+@observe("DF-02.1", "actions.repository.read")
 def get_actions(
     vins: list[str] | None = None,
     path: Path = ACTION_PATH
@@ -31,6 +33,7 @@ def get_actions(
     return actions
 
 
+@observe("DF-02.2", "actions.repository.upsert")
 def upsert_action(
     record: dict,
     path: Path = ACTION_PATH
