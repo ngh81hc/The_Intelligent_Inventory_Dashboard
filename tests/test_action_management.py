@@ -30,9 +30,9 @@ class TestActionManagement(unittest.TestCase):
                     self.assertIsNone(result["record"])
             persist.assert_not_called()
 
-    def test_empty_or_invalid_action_is_rejected_without_persistence(self):
+    def test_unselected_or_invalid_action_is_rejected_without_persistence(self):
         with patch(f"{REPOSITORY}.upsert_action") as persist:
-            for action in (None, "", "   ", 123):
+            for action in (None, "   ", 123):
                 with self.subTest(action=action):
                     result = save_action("VIN-A", action)
                     self.assertFalse(result["success"])
@@ -45,6 +45,15 @@ class TestActionManagement(unittest.TestCase):
             self.assertTrue(result["success"])
             self.assertEqual(result["record"]["vin"], "VIN-A")
             self.assertEqual(result["record"]["proposed_action"], "Promote vehicle")
+            self.assertIsNotNone(datetime.fromisoformat(result["record"]["updated_at"]).tzinfo)
+            persist.assert_called_once_with(result["record"])
+
+    def test_intentional_blank_action_is_saved(self):
+        with patch(f"{REPOSITORY}.upsert_action", side_effect=lambda record: record) as persist:
+            result = save_action("VIN-A", "")
+            self.assertTrue(result["success"])
+            self.assertEqual(result["record"]["proposed_action"], "")
+            self.assertEqual(result["record"]["vin"], "VIN-A")
             self.assertIsNotNone(datetime.fromisoformat(result["record"]["updated_at"]).tzinfo)
             persist.assert_called_once_with(result["record"])
 

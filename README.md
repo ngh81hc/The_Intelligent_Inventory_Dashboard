@@ -10,14 +10,27 @@ unique illustrative model images across 12 makes. Each make has 2–4 units;
 15 models have a second stock unit with its own VIN, price and arrival date.
 The dataset is static and reproducible rather than randomized on each refresh.
 
-The responsive desktop layout sizes vehicle cards and photos to fit four
-complete rows in the independently scrollable inventory list. It was verified
-at 1024 × 650, 1280 × 720, 1510 × 698, 1920 × 900 and 1920 × 1080 CSS
-pixels. Desktop KPI labels and values share a horizontal row, and the
-filter labels sit beside their more compact controls. Selected dropdown
-values and button labels are horizontally and vertically centered; dropdown
-options remain left-aligned for readability. Smaller
-viewports, text wrapping and open action editors may display fewer rows.
+The dashboard uses the approved right-hand overview layout (UI Revision 14,
+with the final Edit/Propose labels). It shows four equal-height vehicle cards
+alongside the four KPI cards on supported desktop viewports. The inventory
+list scrolls independently of the filters and overview. Stock age and status
+share a single row, as do the proposed action and its button. Filter labels
+sit beside the controls; the native editor keeps its selection and Save/Cancel
+buttons in the same card. Desktop browser smoke checks confirmed four complete aligned rows at 1280 × 720, 1510 × 786, 1600 × 830 and 1920 × 900 CSS pixels, including during editing. Smaller viewports use ordinary page scrolling; the right-hand overview moves above the list below 1200 CSS pixels.
+
+### Proposed actions
+
+| State | Display | Control |
+| --- | --- | --- |
+| Aging, action saved | Saved action | Edit |
+| Aging, no record or blank action | Not yet (red) | Propose |
+| Non-aging | No action required | None |
+
+In the editor, `None (No action)` is an explicit selection mapped to an
+empty string in `actions.json`. It is saved through the existing
+VIN-specific upsert operation. A missing selection and whitespace-only
+values remain invalid. Cancel leaves persisted data unchanged. No separate
+Delete operation or storage schema change is required.
 
 ## Run locally (Windows)
 
@@ -45,7 +58,7 @@ Use the same Python environment for dependency installation and execution.
   produce a warning and an "Image unavailable" fallback instead of stopping
   the inventory display.
 
-The action storage and business rules are unchanged by this enhancement.
+The repository and storage schema remain unchanged. Action Management accepts an intentional blank string as the only new valid input.
 
 ## Run tests
 

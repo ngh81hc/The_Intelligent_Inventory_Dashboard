@@ -1,5 +1,6 @@
 """Dashboard UI component."""
 from datetime import date
+from html import escape
 import logging
 from pathlib import Path
 
@@ -31,7 +32,10 @@ AGE_FILTERS = {
     "More than 90 days": (91, None)
 }
 
+BLANK_ACTION_OPTION = "None (No action)"
+
 ACTION_OPTIONS = [
+    BLANK_ACTION_OPTION,
     "Reduce price",
     "Promote vehicle",
     "Transfer to another dealership",
@@ -44,41 +48,17 @@ ACTION_OPTIONS = [
 # --------------------------------------------------
 
 def render_inventory_kpis(summary: dict) -> None:
-    """Display the overall KPIs in compact, semantically colored cards."""
-    st.caption("Overall inventory · All vehicles")
-    with st.container(key="kpi_cards", gap="xsmall"):
-        total_col, aging_col, non_aging_col, rate_col = st.columns(4)
-
-        with total_col:
-            with st.container(key="kpi_total", border=True, gap="xxsmall"):
-                st.metric(
-                    "Total Inventory", summary["total_count"],
-                    icon=":material/directions_car:",
-                )
-        with aging_col:
-            with st.container(key="kpi_aging", border=True, gap="xxsmall"):
-                st.metric(
-                    "Aging Stock", summary["aging_count"],
-                    help="Vehicles in stock for more than 90 days.",
-                    icon=":material/schedule:",
-                )
-                st.caption("Over 90 days")
-        with non_aging_col:
-            with st.container(key="kpi_non_aging", border=True, gap="xxsmall"):
-                st.metric(
-                    "Non-aging Stock", summary["non_aging_count"],
-                    help="Vehicles in stock for 90 days or less.",
-                    icon=":material/check_circle:",
-                )
-                st.caption("Within 90 days")
-        with rate_col:
-            with st.container(key="kpi_rate", border=True, gap="xxsmall"):
-                st.metric(
-                    "Aging Rate", f'{summary["aging_rate"]:.1f}%',
-                    help="Percentage of all vehicles that are aging.",
-                    icon=":material/monitoring:",
-                )
-                st.progress(summary["aging_rate"] / 100)
+    """Show four native KPI metrics in the fixed right-hand overview panel."""
+    metrics = (
+        ("kpi_total", "Total Inventory", summary["total_count"], ":material/directions_car:"),
+        ("kpi_aging", "Aging Stock", summary["aging_count"], ":material/schedule:"),
+        ("kpi_non_aging", "Non-aging Stock", summary["non_aging_count"], ":material/check_circle:"),
+        ("kpi_rate", "Aging Rate", f'{summary["aging_rate"]:.1f}%', ":material/monitoring:"),
+    )
+    with st.container(key="kpi_cards", gap="xxsmall"):
+        for key, label, value, icon in metrics:
+            with st.container(key=key, border=True, gap=None):
+                st.metric(label, value, icon=icon)
 
 
 def render_sidebar() -> None:
@@ -198,7 +178,7 @@ def start_action_edit(vin: str) -> None:
         return
 
     existing = st.session_state["action_map"].get(vin, {})
-    st.session_state[f"draft_action_{vin}"] = existing.get("proposed_action")
+    st.session_state[f"draft_action_{vin}"] = existing.get("proposed_action") or None
     st.session_state["editing_vin"] = vin
     st.session_state.pop("action_error", None)
     refresh_action_controls()
@@ -220,7 +200,8 @@ def persist_action_edit(vin: str) -> None:
         return
 
     selected_action = st.session_state.get(f"draft_action_{vin}")
-    result = save_action(vin, selected_action)
+    proposed_action = "" if selected_action == BLANK_ACTION_OPTION else selected_action
+    result = save_action(vin, proposed_action)
 
     if not result["success"]:
         st.session_state["action_error"] = result["message"]
@@ -247,8 +228,9 @@ def render_action_controls(
         else None
     )
 
-    st.caption("Proposed Action")
-    st.write(existing_action or "No action proposed")
+    if not vehicle["is_aging"]:
+        st.html('<div class="action-value">No action required</div>')
+        return
 
     editing_vin = st.session_state.get("editing_vin")
     can_edit = vehicle["is_aging"] and action_available
@@ -264,7 +246,8 @@ def render_action_controls(
             options,
             index=None,
             key=f"draft_action_{vin}",
-            placeholder="Select an action"
+            placeholder="Select an action",
+            label_visibility="collapsed",
         )
 
         save_col, cancel_col = st.columns(2)
@@ -287,17 +270,26 @@ def render_action_controls(
                 args=(vin,)
             )
 
+        # Keep the failure notification outside the fixed-height card,
+        # preserving the selected draft and allowing the dealer to retry.
         if st.session_state.get("action_error"):
-            st.error(st.session_state["action_error"])
+            st.toast(st.session_state.pop("action_error"), icon="❌")
 
     else:
-        st.button(
-            "Edit Action" if existing_action else "Propose Action",
-            key=f"edit_{vin}",
-            disabled=not can_edit or editing_vin is not None,
-            on_click=start_action_edit,
-            args=(vin,)
-        )
+        # A failed retrieval is not equivalent to a missing action.
+        display = existing_action or ("Not yet" if action_available else "Unavailable")
+        value_class = "action-value pending-action" if not existing_action and action_available else "action-value"
+        with st.container(key=f"action_display_{vin}", horizontal=True,
+                          wrap=False, vertical_alignment="center", gap="xxsmall"):
+            st.html(f'<div class="{value_class}" title="{escape(display, quote=True)}">{escape(display)}</div>')
+            st.button(
+                "Edit" if existing_action else "Propose",
+                key=f"edit_{vin}",
+                disabled=not can_edit or editing_vin is not None,
+                on_click=start_action_edit,
+                args=(vin,),
+                width=74,
+            )
 
     feedback = st.session_state.get("action_feedback")
     if feedback and feedback[0] == vin:
@@ -341,7 +333,7 @@ def render_vehicle(
     with st.container(border=True, key=f'vehicle_card_{vehicle["vin"]}', gap="xsmall"):
 
         image_col, info_col, price_col, age_col, action_col = st.columns(
-            [1.9, 3.0, 1.6, 2.15, 2.9],
+            [1.65, 1.8, 1.12, 2.4, 2.45],
             gap="small", vertical_alignment="center"
         )
 
@@ -360,18 +352,17 @@ def render_vehicle(
 
         with price_col:
 
-            st.caption("Price")
-            st.write(f'{vehicle["price"]:,.0f}')
+            st.html(f'<div class="vehicle-price">{vehicle["price"]:,.0f}</div>')
 
         with age_col:
 
-            st.caption("Stock Age")
-            st.write(f'**{vehicle["stock_age"]} days**')
-
-            if vehicle["is_aging"]:
-                st.badge("AGING STOCK", color="red", icon=":material/schedule:")
-            else:
-                st.badge("Within 90 days", color="green", icon=":material/check_circle:")
+            with st.container(key=f'stock_{vehicle["vin"]}', horizontal=True,
+                              wrap=False, vertical_alignment="center", gap="xxsmall"):
+                st.markdown(f'**{vehicle["stock_age"]} days**')
+                if vehicle["is_aging"]:
+                    st.badge("AGING STOCK", color="red", icon=":material/schedule:")
+                else:
+                    st.badge("Within 90 days", color="green", icon=":material/check_circle:")
 
         with action_col:
 
@@ -415,10 +406,8 @@ def render_inventory_workspace() -> None:
         # These KPIs always describe the entire inventory, not the
         # filtered vehicle list. No extra repository access is required.
         summary = get_inventory_summary(all_vehicles)
-        render_inventory_kpis(summary)
-
-        with st.container(key="inventory_header", gap="xsmall"):
-            st.subheader("Vehicle Inventory", anchor="vehicle-inventory")
+        st.subheader("Vehicle Inventory", anchor="vehicle-inventory")
+        with st.container(key="inventory_header", border=True, gap=None):
             selected_make, selected_model, selected_age = render_filters(all_vehicles)
 
         min_age, max_age = AGE_FILTERS[selected_age]
@@ -463,10 +452,6 @@ def render_inventory_workspace() -> None:
         st.session_state["editing_vin"] = None
         st.session_state.pop("action_error", None)
 
-    if not vehicles:
-        st.info("No vehicles match the selected filters.")
-        return
-
     # Retrieve proposed actions through Business Logic.
     action_available = True
 
@@ -474,7 +459,7 @@ def render_inventory_workspace() -> None:
 
         vins = [vehicle["vin"] for vehicle in vehicles]
 
-        actions = retrieve_actions(vins)
+        actions = retrieve_actions(vins) if vins else []
 
         action_map = {
             action["vin"]: action
@@ -507,14 +492,32 @@ def render_inventory_workspace() -> None:
     filters_active = any(
         value != ALL for value in (selected_make, selected_model, selected_age)
     )
-    if filters_active:
-        st.caption(f"{len(vehicles)} vehicle(s) found · Vehicle images are illustrative.")
-    else:
-        st.caption("Vehicle images are illustrative.")
+    if filters_active and vehicles:
+        with st.container(key="filter_result_count", gap=None):
+            st.caption(f"{len(vehicles)} vehicle(s) found")
 
-    # Native scroll container: list interactions remain Streamlit widgets.
-    # Use a real positive native height, with a bounded desktop CSS
-    # adjustment. Never rely on a zero-height flex item growing.
-    with st.container(height=400, border=False, key="vehicle_list", autoscroll=False):
-        for vehicle in vehicles:
-            render_vehicle(vehicle, action_available)
+    # The two bordered panels share a header height and a common four-row
+    # layout. Only the native vehicle list scrolls; the KPI panel stays put.
+    with st.container(key="inventory_content", gap=None):
+        inventory_col, overview_col = st.columns([3.55, 1], gap="medium")
+        with inventory_col:
+            with st.container(key="inventory_panel", border=True, gap=None):
+                st.html(
+                    '<div class="inventory-column-header">'
+                    '<span class="head-vehicle">Vehicle</span>'
+                    '<span class="head-price">Price</span>'
+                    '<span class="head-stock">Stock Age</span>'
+                    '<span class="head-action">Proposed Action</span>'
+                    '</div>'
+                )
+                # Positive native height with responsive desktop sizing.
+                with st.container(height=400, border=False, key="vehicle_list", autoscroll=False):
+                    if not vehicles:
+                        st.info("No vehicles match the selected filters.")
+                    else:
+                        for vehicle in vehicles:
+                            render_vehicle(vehicle, action_available)
+        with overview_col:
+            with st.container(key="overview_panel", border=True, gap=None):
+                st.html('<div class="inventory-overview-header">Overview</div>')
+                render_inventory_kpis(summary)

@@ -18,7 +18,8 @@ def save_action(
 ) -> dict:
     """Validate and persist a proposed action."""
 
-    # 1. Validate action input.
+    # 1. Validate action input. An intentional empty string clears the action;
+    # None (no selection) and whitespace-only input remain invalid.
     if not isinstance(vin, str) or not vin.strip():
         return {
             "success": False,
@@ -28,7 +29,7 @@ def save_action(
 
     if (
         not isinstance(proposed_action, str)
-        or not proposed_action.strip()
+        or (proposed_action != "" and not proposed_action.strip())
     ):
         return {
             "success": False,

@@ -34,6 +34,9 @@ class TestDashboardLayout(unittest.TestCase):
         # of rendering static HTML or wrapping all dashboard content.
         self.assertGreater(vehicle_list.proto.height_config.pixel_height, 0)
         self.assertEqual(len(kpis.get("metric")), 4)
+        self.assertEqual(len(kpis.get("progress")), 0)
+        self.assertEqual(len(get_section("overview_panel").get("metric")), 4)
+        self.assertEqual(len(get_section("inventory_panel").get("image")), 40)
         self.assertEqual(len(controls.get("selectbox")), 3)
         self.assertEqual(controls.get("button")[0].key, "clear_filters")
         self.assertEqual(len(vehicle_list.get("image")), 40)

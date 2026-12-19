@@ -18,14 +18,14 @@ Architecture baseline: V5.5
 | --- | --- | --- | ---: |
 | test_aging_stock_identification.py | Stock age, strict >90-day rule, recalculation and empty inventory | Unit | 4 |
 | test_inventory_management.py | Record enrichment, make/model/age filters, combined filters and no results | Component integration | 5 |
-| test_action_management.py | Action retrieval, input validation, persistence outcome and failures with an isolated repository boundary | Unit | 5 |
+| test_action_management.py | Action retrieval, input validation, persistence outcome and failures with an isolated repository boundary, including an explicit blank | Unit | 6 |
 | test_repositories.py | Read-only inventory retrieval, action creation, updating by VIN and filtered retrieval with temporary JSON files | Component (real local storage) | 5 |
 | test_vehicle_images.py | Mock inventory integrity, image references and aging/filter interactions | Component / integration | 6 |
 | test_dashboard_vehicle_images.py | Image display, filtering and missing/unreadable image fallback | UI-oriented integration | 2 |
-| test_dashboard_actions.py | Action eligibility, create/update/cancel, failure handling, refresh isolation, filtering and independent actions for same-model units | UI-oriented integration | 5 |
+| test_dashboard_actions.py | Action eligibility, create/update/cancel, failure handling, refresh isolation, filtering, independent actions for same-model units, and blank/hidden action states | UI-oriented integration | 7 |
 | test_inventory_kpis.py | Overall counts and aging rate, empty inventory, fixed KPI scope during filtering, retrieval failure | Unit / UI-oriented integration | 7 |
 | test_dashboard_layout.py | KPI/header separation, sidebar links and placeholders, clear filters and positive list height guard | UI-oriented integration | 4 |
-| **Total** | | | **43** |
+| **Total** | | | **46** |
 
 ## Execution and maintenance
 
@@ -162,3 +162,80 @@ requirements or automated test expectations were changed. Final review
 on the user's Windows environment remains required.
 
 Core Regression after this alignment change: 43 passed (63 subtests).
+
+
+### Final KPI typography and fixed-height action editor
+
+The human reviewer requested removal of redundant KPI captions, matching
+font sizes for KPI titles, icons and values, and an Action Editor that
+does not expand the vehicle card. The AI removed the three requested KPI
+captions while retaining the aging definition in the metric help text;
+the per-vehicle aging status remains visible. The responsive KPI row is
+vertically centered and the progress track is reduced to 3 CSS pixels.
+In editing mode the selection control replaces the saved display value
+instead of repeating it, with a 30 CSS pixel dropdown and compact
+Save/Cancel controls. Failed saves use a toast instead of an inline error,
+preserving the selected draft and the existing persistence behavior.
+
+Headless Chromium verification exercised both Edit Action on an existing
+action and Propose Action on an unassigned aging vehicle at 1024 × 650,
+1280 × 720, 1510 × 698, 1510 × 786, 1920 × 900 and 1920 × 1080 CSS
+pixels. The measured card height and positions of the first five rows
+did not change on opening either editor or cancelling (0 CSS pixel
+difference). Four complete rows were visible before and during editing.
+At 1510 × 786 CSS pixels (device scale factor 1.25), the measured card
+height was approximately 137.59 CSS pixels in both states. KPI label,
+main icon and value font sizes matched at every tested desktop size;
+the progress track remained separated from text. Native input values
+and actual Save/Cancel text remained centered. Filter selection/reset,
+40 vehicle images, fixed overview during list scrolling and access to
+the final vehicle were verified. At 800 × 600, ordinary page scrolling
+still reached the last vehicle; the four-row and fixed-editor geometry
+guarantee is limited to the tested desktop layout.
+
+Core Regression after the final changes: 43 passed (63 subtests).
+The failed-save UI test was updated to assert the toast notification,
+retained draft and unchanged stored record. One dependency deprecation
+warning was reported by the test runner. No business logic, repositories,
+data files, architecture or dependency changes were required. Final
+Windows visual review by the human reviewer remains required.
+
+
+### Approved right-hand overview and explicit blank action
+
+The human reviewer iteratively approved the UI preview before implementation,
+requesting bordered, edge-aligned four-row inventory and KPI panels,
+right-hand KPI icons, inline age/status and action controls, and compact
+Edit/Propose buttons. The reviewer challenged the distinction between
+non-aging vehicles and aging vehicles without an action; the accepted
+states are No action required (no button), Not yet (red, Propose), and a
+saved action (Edit).
+
+The AI initially proposed a separate deletion operation. The human reviewer
+rejected the additional scope and selected explicit blank-action persistence
+through the existing upsert operation. The Presentation Layer maps the
+explicit None (No action) choice to an empty string; Action Management
+accepts that string while still rejecting missing selections, whitespace-only
+inputs and invalid types. This preserves the architecture V5.5 components,
+repository operations, JSON schema and data-flow sequence; only the input
+validation contract and UI state rules are extended.
+
+Regression maintenance retains existing scenario intent and adjusts assertions
+for approved label changes, hidden non-aging controls and removal of the
+illustrative caption (the disclosure remains in README). Tests add explicit
+blank input validation, blank save/cancel/re-propose across reruns and
+missing/non-aging state display. The same-model VIN independence and
+no-inventory-reload checks remain intact. All persisted-action tests use
+temporary stores; the user's actual JSON files are excluded from the patch.
+
+Core regression after the approved UI/blank changes: **46 passed, 62 subtests
+passed** on Python 3.12 and Streamlit 1.68.0. One dependency deprecation
+warning was reported. The separate headless Chromium smoke verification
+confirmed four complete aligned vehicle/KPI cards and unchanged card positions
+during editing at 1280 × 720, 1510 × 786, 1600 × 830 and 1920 × 900 CSS pixels.
+At 1600 × 830, it also verified Save Blank, page reload, Propose and re-save,
+non-aging controls hidden, filtering, Clear Filters, fixed KPIs while
+scrolling and access to the final stock unit. Narrower viewports (1024 × 650,
+800 × 600) use a page-scroll fallback and reached all 40 units. The four-row
+layout is intentionally restricted to sufficiently wide/tall desktop
+viewports. Final review on the user's Windows environment remains required.

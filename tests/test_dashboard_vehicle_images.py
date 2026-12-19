@@ -59,7 +59,7 @@ class TestDashboardVehicleImages(unittest.TestCase):
         # repeated in the unfiltered list header.
         self.assertEqual(next(m.value for m in app.metric if m.label == "Total Inventory"), "40")
         self.assertFalse(any("40 vehicle(s) found" in c.value for c in app.caption))
-        self.assertTrue(any("Vehicle images are illustrative" in c.value for c in app.caption))
+        self.assertFalse(any("Vehicle images are illustrative" in c.value for c in app.caption))
 
 
 if __name__ == "__main__":

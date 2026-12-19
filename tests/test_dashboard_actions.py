@@ -61,7 +61,7 @@ class TestDashboardActions(unittest.TestCase):
              patch.object(dashboard, "save_action", wraps=dashboard.save_action) as save:
             app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
             self.assert_healthy(app)
-            self.assertTrue(app.button(key=f"edit_{COROLLA}").disabled)
+            self.assertNotIn(f"edit_{COROLLA}", [button.key for button in app.button])
             counts = (inventory.call_count, images.call_count, retrieval.call_count)
             self.assertEqual(counts, (1, 40, 1))
 
@@ -90,7 +90,7 @@ class TestDashboardActions(unittest.TestCase):
             self.assertEqual(app.session_state["action_map"][BMW]["proposed_action"], "Reduce price")
             self.assertFalse(app.success)  # No in-page banner to shift the layout.
             self.assertTrue(any("saved successfully" in toast.value for toast in app.get("toast")))
-            self.assertEqual(app.button(key=f"edit_{BMW}").label, "Edit Action")
+            self.assertEqual(app.button(key=f"edit_{BMW}").label, "Edit")
 
             # A new action starts with no selected value; Save is disabled.
             app.button(key=f"edit_{CAMRY}").click().run()
@@ -101,7 +101,7 @@ class TestDashboardActions(unittest.TestCase):
             self.assert_healthy(app)
             self.assertEqual(save.call_count, 2)
             self.assertEqual(len(self.get_records()), 2)
-            self.assertEqual(app.button(key=f"edit_{CAMRY}").label, "Edit Action")
+            self.assertEqual(app.button(key=f"edit_{CAMRY}").label, "Edit")
             self.assertEqual(
                 (inventory.call_count, images.call_count, retrieval.call_count), counts
             )
@@ -122,8 +122,8 @@ class TestDashboardActions(unittest.TestCase):
         app.selectbox(key="filter_model").select("320i").run()
         self.assert_healthy(app)
         self.assertEqual(len(app.get("image")), 2)
-        self.assertEqual(app.button(key=f"edit_{BMW}").label, "Edit Action")
-        self.assertEqual(app.button(key=f"edit_{duplicate}").label, "Propose Action")
+        self.assertEqual(app.button(key=f"edit_{BMW}").label, "Edit")
+        self.assertEqual(app.button(key=f"edit_{duplicate}").label, "Propose")
         app.button(key=f"edit_{duplicate}").click().run()
         app.selectbox(key=f"draft_action_{duplicate}").select("Reduce price").run()
         app.button(key=f"save_{duplicate}").click().run()
@@ -140,11 +140,53 @@ class TestDashboardActions(unittest.TestCase):
         self.assert_healthy(app)
         self.assertEqual(len(app.get("image")), 2)
         self.assertFalse(app.button(key=f"edit_{CAMRY}").disabled)
-        self.assertTrue(app.button(key=f"edit_{duplicate}").disabled)
+        self.assertNotIn(f"edit_{duplicate}", [button.key for button in app.button])
         app.selectbox(key="filter_age").select("More than 90 days").run()
         self.assert_healthy(app)
         self.assertEqual(len(app.get("image")), 1)
         self.assertFalse(app.button(key=f"edit_{CAMRY}").disabled)
+
+    def test_blank_action_changes_edit_to_propose_and_persists(self):
+        app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+        self.assert_healthy(app)
+        self.assertEqual(app.button(key=f"edit_{BMW}").label, "Edit")
+        app.button(key=f"edit_{BMW}").click().run()
+        app.selectbox(key=f"draft_action_{BMW}").select(dashboard.BLANK_ACTION_OPTION).run()
+        self.assertFalse(app.button(key=f"save_{BMW}").disabled)
+        # Cancel a blank selection first: the previous action must survive.
+        app.button(key=f"cancel_{BMW}").click().run()
+        self.assertEqual(self.get_records()[0]["proposed_action"], "Promote vehicle")
+        app.button(key=f"edit_{BMW}").click().run()
+        app.selectbox(key=f"draft_action_{BMW}").select(dashboard.BLANK_ACTION_OPTION).run()
+        app.button(key=f"save_{BMW}").click().run()
+        self.assert_healthy(app)
+        self.assertEqual(len(self.get_records()), 1)
+        self.assertEqual(self.get_records()[0]["proposed_action"], "")
+        self.assertEqual(app.button(key=f"edit_{BMW}").label, "Propose")
+        self.assertTrue(any("Not yet" in item.proto.body and "pending-action" in item.proto.body
+                            for item in app.get("html")))
+        app.run()
+        self.assert_healthy(app)
+        self.assertEqual(app.session_state["action_map"][BMW]["proposed_action"], "")
+        self.assertEqual(app.button(key=f"edit_{BMW}").label, "Propose")
+        app.button(key=f"edit_{BMW}").click().run()
+        self.assertIsNone(app.selectbox(key=f"draft_action_{BMW}").value)
+        self.assertTrue(app.button(key=f"save_{BMW}").disabled)
+        app.selectbox(key=f"draft_action_{BMW}").select("Reduce price").run()
+        app.button(key=f"save_{BMW}").click().run()
+        self.assert_healthy(app)
+        self.assertEqual(len(self.get_records()), 1)
+        self.assertEqual(self.get_records()[0]["proposed_action"], "Reduce price")
+        self.assertEqual(app.button(key=f"edit_{BMW}").label, "Edit")
+
+    def test_action_display_for_non_aging_and_missing_actions(self):
+        app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+        self.assert_healthy(app)
+        self.assertNotIn(f"edit_{COROLLA}", [button.key for button in app.button])
+        self.assertEqual(app.button(key=f"edit_{CAMRY}").label, "Propose")
+        self.assertTrue(any("No action required" in item.proto.body for item in app.get("html")))
+        self.assertTrue(any("Not yet" in item.proto.body and "pending-action" in item.proto.body
+                            for item in app.get("html")))
 
     def test_save_error_keeps_draft_and_does_not_persist(self):
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
@@ -156,7 +198,8 @@ class TestDashboardActions(unittest.TestCase):
             app.button(key=f"save_{BMW}").click().run()
         self.assert_healthy(app)
         self.assertEqual(app.selectbox(key=f"draft_action_{BMW}").value, "Reduce price")
-        self.assertTrue(any("Unable to save" in error.value for error in app.error))
+        self.assertFalse(app.error)
+        self.assertTrue(any("Unable to save" in toast.value for toast in app.get("toast")))
         self.assertEqual(self.get_records()[0]["proposed_action"], "Promote vehicle")
         app.button(key=f"cancel_{BMW}").click().run()
         self.assert_healthy(app)
