@@ -247,3 +247,65 @@
   .st-key-kpi_cards [data-testid="stMetricIcon"] { width:43px; height:43px; font-size:27px; }
   .st-key-kpi_cards [data-testid="stMetricLabel"] { max-width:calc(100% - 49px); }
 }
+
+/* Revision 15: matching navy title banner and rounded navigation rail.
+   Native inventory controls, card grid and data flow remain unchanged. */
+:root {
+  --navy-deep: #142940;
+  --banner-radius: 12px;
+}
+[data-testid="stSidebar"] { background:var(--navy-deep); border-radius:var(--banner-radius); }
+.dashboard-banner {
+  width:100%; box-sizing:border-box; display:flex; align-items:center;
+  justify-content:space-between; gap:clamp(12px,1.5vw,24px); min-height:65px;
+  padding:8px clamp(12px,1.25vw,20px); background:var(--navy-deep);
+  border:1px solid var(--navy-deep); border-radius:var(--banner-radius);
+  color:#fff;
+}
+.st-key-dashboard_workspace .dashboard-banner h1 {
+  color:#fff; margin:0; font-size:clamp(21px,1.8125vw,29px);
+  font-weight:700; letter-spacing:-.6px; line-height:1.15;
+}
+.brand-strip {
+  display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap;
+  gap:clamp(6px,1vw,16px); min-width:0; padding-left:clamp(10px,1.25vw,20px);
+  border-left:1px solid #ffffff35;
+}
+.brand-logo {
+  display:grid; place-items:center; width:clamp(22px,2vw,32px);
+  height:clamp(24px,2.125vw,34px); flex:none; color:#f1f5fa;
+}
+.brand-logo.wide { width:clamp(29px,2.6875vw,43px); }
+.brand-logo img {
+  width:100%; height:100%; object-fit:contain;
+  filter:brightness(0) invert(1); display:block;
+}
+.brand-logo.brand-wordmark { width:auto; max-width:100%; font:700 11px/1.2 Arial,sans-serif; text-align:center; }
+@media (min-width:1200px) and (min-height:650px) {
+  [data-testid="stSidebar"][data-collapsed="false"] {
+    margin:22px 0 16px 10px; height:calc(100dvh - 42px) !important;
+    border-radius:var(--banner-radius); overflow:hidden;
+  }
+  /* App chrome is not part of the dashboard banner. Keep it off the
+     desktop logo strip; the mobile toolbar remains available. */
+  [data-testid="stHeader"] { visibility:hidden; }
+  /* Preserve the ability to reopen a natively collapsed sidebar. */
+  body:has([data-testid="stSidebar"][data-collapsed="true"]) [data-testid="stHeader"] {
+    visibility:visible;
+  }
+  .dashboard-banner h1 { white-space:nowrap; }
+  .brand-strip { flex:none; flex-wrap:nowrap; }
+  .st-key-inventory_content {
+    --vehicle-list-height:clamp(260px,calc(100dvh - 247px),1100px);
+  }
+  .st-key-dashboard_workspace:has(.st-key-filter_result_count) .st-key-inventory_content {
+    --vehicle-list-height:clamp(260px,calc(100dvh - 275px),1100px);
+  }
+}
+@media (max-width:1199px) {
+  .dashboard-banner { flex-wrap:wrap; }
+  .brand-strip { padding-left:0; border-left:0; justify-content:flex-start; }
+}
+@media (max-width:699px) {
+  .dashboard-banner { padding:12px; }
+}

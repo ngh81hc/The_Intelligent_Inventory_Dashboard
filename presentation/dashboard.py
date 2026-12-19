@@ -1,4 +1,5 @@
 """Dashboard UI component."""
+from base64 import b64encode
 from datetime import date
 from html import escape
 import logging
@@ -23,6 +24,59 @@ from business_logic.action_management import (
 LOGGER = logging.getLogger(__name__)
 
 ALL = "All"
+
+# Static visual assets belong to the Presentation Layer. The actual set of
+# displayed makes is derived from the unfiltered inventory response.
+BRAND_LOGO_DIR = Path(__file__).with_name("assets") / "brand_logos"
+BRAND_LOGO_FILES = {
+    make: f"{make}.svg"
+    for make in (
+        "audi", "bmw", "changan", "ford", "honda", "hyundai",
+        "kia", "mazda", "mitsubishi", "nissan", "renault", "toyota",
+    )
+}
+WIDE_LOGOS = {"audi", "ford", "hyundai", "kia", "toyota"}
+
+
+def render_dashboard_banner(vehicles: list[dict]) -> None:
+    """Display the title and unique makes, using offline brand assets.
+
+    A missing or unreadable logo falls back to the make's name; a visual
+    asset must never block access to the dashboard.
+    """
+    makes = sorted(
+        {vehicle["make"].strip() for vehicle in vehicles if vehicle.get("make")},
+        key=str.casefold,
+    )
+    logos = []
+    for make in makes:
+        key = make.casefold()
+        label = escape(make, quote=True)
+        filename = BRAND_LOGO_FILES.get(key)
+        if filename:
+            try:
+                encoded = b64encode((BRAND_LOGO_DIR / filename).read_bytes()).decode("ascii")
+                size_class = " wide" if key in WIDE_LOGOS else ""
+                logos.append(
+                    f'<span class="brand-logo{size_class}">'
+                    f'<img src="data:image/svg+xml;base64,{encoded}" alt="{label}" '
+                    f'title="{label}"></span>'
+                )
+                continue
+            except OSError:
+                LOGGER.warning("Brand logo unavailable for %s", make)
+        logos.append(f'<span class="brand-logo brand-wordmark" title="{label}">{label}</span>')
+
+    brand_strip = (
+        '<div class="brand-strip" aria-label="Inventory vehicle makes">'
+        + "".join(logos) + '</div>'
+        if logos else ""
+    )
+    st.html(
+        '<header class="dashboard-banner" id="overview">'
+        '<h1>Intelligent Inventory Dashboard</h1>'
+        + brand_strip + '</header>'
+    )
 
 AGE_FILTERS = {
     "All": (None, None),
@@ -389,8 +443,6 @@ def render_dashboard() -> None:
 def render_inventory_workspace() -> None:
     """Keep overview and inventory controls above the scrolling list."""
 
-    st.title("Intelligent Inventory Dashboard", anchor="overview")
-
     if "editing_vin" not in st.session_state:
         st.session_state["editing_vin"] = None
 
@@ -398,15 +450,17 @@ def render_inventory_workspace() -> None:
 
     # Retrieve inventory through Business Logic.
     try:
+        all_vehicles = get_inventory(reference_date=reference_date)
+    except (OSError, ValueError, KeyError, TypeError):
+        render_dashboard_banner([])
+        st.error("Unable to retrieve inventory data.")
+        return
 
-        all_vehicles = get_inventory(
-            reference_date=reference_date
-        )
-
+    render_dashboard_banner(all_vehicles)
+    try:
         # These KPIs always describe the entire inventory, not the
         # filtered vehicle list. No extra repository access is required.
         summary = get_inventory_summary(all_vehicles)
-        st.subheader("Vehicle Inventory", anchor="vehicle-inventory")
         with st.container(key="inventory_header", border=True, gap=None):
             selected_make, selected_model, selected_age = render_filters(all_vehicles)
 
@@ -503,7 +557,7 @@ def render_inventory_workspace() -> None:
         with inventory_col:
             with st.container(key="inventory_panel", border=True, gap=None):
                 st.html(
-                    '<div class="inventory-column-header">'
+                    '<div class="inventory-column-header" id="vehicle-inventory">'
                     '<span class="head-vehicle">Vehicle</span>'
                     '<span class="head-price">Price</span>'
                     '<span class="head-stock">Stock Age</span>'

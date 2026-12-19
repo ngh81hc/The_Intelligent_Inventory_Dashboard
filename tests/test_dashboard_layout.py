@@ -6,6 +6,8 @@ positioning, CSS styling and scrolling still require a browser check.
 from datetime import date
 from pathlib import Path
 import re
+import json
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -86,11 +88,39 @@ class TestDashboardLayout(unittest.TestCase):
         self.assertIn('href="#vehicle-inventory"', sidebar_html)
         for name in ("Statistics", "Settings"):
             self.assertRegex(sidebar_html, rf'<button[^>]*disabled[^>]*title="{name}[^"]*"')
-        self.assertEqual(app.title[0].proto.anchor, "overview")
-        self.assertTrue(any(
-            header.proto.anchor == "vehicle-inventory"
-            for header in app.subheader
-        ))
+        page_html = "".join(item.proto.body for item in app.get("html"))
+        self.assertIn('class="dashboard-banner" id="overview"', page_html)
+        self.assertIn('class="inventory-column-header" id="vehicle-inventory"', page_html)
+        self.assertNotIn("Vehicle Inventory", [header.value for header in app.subheader])
+
+    def test_banner_uses_all_unique_makes_and_is_independent_of_filters(self):
+        fixture = json.loads((APP_PATH.parent / "data_layer/storage/inventory.json").read_text())
+        expected = sorted({vehicle["make"] for vehicle in fixture})
+        app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+
+        def banner_html():
+            return next(item.proto.body for item in app.get("html")
+                        if 'class="dashboard-banner"' in item.proto.body)
+
+        self.assertEqual(re.findall(r'<img[^>]+alt="([^"]+)"', banner_html()), expected)
+        self.assertEqual(banner_html().count("data:image/svg+xml;base64,"), len(expected))
+        app.selectbox(key="filter_make").select("BMW").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(re.findall(r'<img[^>]+alt="([^"]+)"', banner_html()), expected)
+
+    def test_banner_falls_back_to_safe_wordmark_for_missing_logo(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(dashboard, "BRAND_LOGO_DIR", Path(directory)):
+                with patch.object(dashboard.st, "html") as render:
+                    dashboard.render_dashboard_banner([
+                        {"make": "Toyota"}, {"make": "Toyota"},
+                        {"make": "Future <Make>"},
+                    ])
+        html = render.call_args.args[0]
+        self.assertEqual(html.count("brand-wordmark"), 2)
+        self.assertIn("Future &lt;Make&gt;", html)
+        self.assertIn("Toyota", html)
+        self.assertNotIn("<Make>", html)
 
 
 if __name__ == "__main__":
