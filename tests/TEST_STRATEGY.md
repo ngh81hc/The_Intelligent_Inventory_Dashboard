@@ -24,7 +24,8 @@ Architecture baseline: V5.5
 | test_dashboard_vehicle_images.py | Image display, filtering and missing/unreadable image fallback | UI-oriented integration | 2 |
 | test_dashboard_actions.py | Action eligibility, create/update/cancel, failure handling, refresh isolation and filtering | UI-oriented integration | 3 |
 | test_inventory_kpis.py | Overall counts and aging rate, empty inventory, fixed KPI scope during filtering, retrieval failure | Unit / UI-oriented integration | 7 |
-| **Total** | | | **37** |
+| test_dashboard_layout.py | KPI/header separation, sidebar links and placeholders, clear filters and positive list height guard | UI-oriented integration | 4 |
+| **Total** | | | **41** |
 
 ## Execution and maintenance
 
@@ -51,3 +52,17 @@ The agreed approach is to define scenarios from approved requirements early, con
 The human reviewer requested removal of the previous description and manual Refresh Inventory button and approved four overall KPI cards: total inventory, aging stock, non-aging stock, and aging rate. The AI recommended calculating these in Inventory Management from the existing aging status, while the Presentation Layer renders the cards without applying vehicle-list filters. The reviewer approved this approach. No architecture component or data layer changes were introduced. The DF-01 result may now include an inventory KPI summary; the physical/topological architecture remains V5.5.
 
 The KPI update adds seven automated tests and exercises the 30 existing tests. One existing Action test now triggers a full dashboard rerun directly in AppTest instead of clicking the intentionally removed refresh button; the persistence assertions remain unchanged. An empty inventory displays a 0.0% aging rate as an explicitly defined convention; a retrieval failure displays an error rather than misleading zero KPIs.
+
+### Presentation refinement
+
+The human reviewer approved the navy/blue enterprise styling concept, requested elimination of the duplicated unfiltered vehicle count, a fixed overview and inventory-header area, and a narrow left navigation rail. The presentation-only implementation retains the existing KPI and inventory logic, puts vehicle widgets in a native scrolling container, and includes only shortcuts to implemented sections. The filtered result count is retained when useful; illustrative-image disclosure remains visible. Desktop CSS expands the vehicle list into the remaining viewport, while smaller screens use ordinary page scrolling for accessibility.
+
+The existing image-fallback regression was updated for the approved removal of the duplicate count: all records must still be represented by the unchanged total-inventory KPI, available images and image-unavailable notices. Two structural UI tests verify the scrolling container and valid sidebar section links. Browser-based visual and scroll-position validation is still required on the delivery environment.
+
+### UI defect correction and filter reset
+
+The human reviewer found that the previous desktop CSS collapsed the vehicle list to nearly zero height, despite 39 automated AppTest tests passing. This was a Release-blocking presentation defect that illustrates the limits of structural UI tests. The AI removed the zero-height flex sizing, retained a native fixed-height scroll container, and bounded the desktop height with a positive minimum. The reviewer also requested a Clear Filters button and visual-only Statistics and Settings items. The latter are explicitly disabled; no new functionality or architectural components are implied.
+
+Two new regression cases cover resetting all filters from an empty search result and the positive list-height CSS invariant. The full automated suite passes 41 tests. Separate browser verification using a local headless Chromium test harness confirmed visible vehicle cards and independent list scrolling (the KPI/title and inventory header remain stationary) at 1510×698, 1920×900, 1280×720 and 1024×650 CSS pixels. The browser also verified Clear Filters, disabled sidebar placeholders, and opening/canceling an existing Action editor. These are additional local browser smoke checks, not part of the 41 Pytest cases. Final visual validation on the user's Windows environment remains required.
+
+No business logic, repositories, data or architecture changes were made.

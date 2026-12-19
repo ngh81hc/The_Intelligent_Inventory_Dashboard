@@ -1,0 +1,251 @@
+/* Dashboard-only visual enhancement. No business logic is implemented here. */
+:root {
+    --inventory-navy: #183454;
+    --inventory-blue: #2563eb;
+    --inventory-canvas: #f3f6fa;
+    --inventory-border: #e0e7ef;
+    --inventory-muted: #64748b;
+}
+
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"] {
+    background-color: var(--inventory-canvas);
+}
+[data-testid="stHeader"] {
+    background-color: var(--inventory-canvas);
+}
+[data-testid="stMainBlockContainer"] {
+    max-width: 1600px;
+    padding: 3.2rem 1.5rem 1rem;
+}
+.st-key-dashboard_workspace {
+    gap: 0.7rem !important;
+}
+.st-key-dashboard_workspace h1 {
+    color: var(--inventory-navy);
+    font-size: clamp(1.6rem, 2.3vw, 2.15rem);
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+    padding: 0.15rem 0 0.25rem;
+}
+.st-key-dashboard_workspace h2 {
+    color: var(--inventory-navy);
+    font-size: 1.35rem;
+    letter-spacing: -0.025em;
+    padding: 0.1rem 0;
+}
+.st-key-dashboard_workspace [data-testid="stCaptionContainer"] {
+    color: var(--inventory-muted);
+}
+.st-key-kpi_cards [data-testid="stVerticalBlock"][class*="st-key-kpi_"]:not(.st-key-kpi_cards) {
+    background: white;
+    border: 1px solid var(--inventory-border);
+    border-radius: 0.75rem;
+    padding: 0.85rem 1rem;
+    min-height: 116px;
+    box-shadow: 0 2px 8px rgba(24,52,84,.04);
+}
+.st-key-kpi_cards [data-testid="stMetricValue"] {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.04em;
+    font-size: 2rem;
+    color: var(--inventory-navy);
+}
+.st-key-kpi_aging [data-testid="stMetricValue"] { color: #b91c1c; }
+.st-key-kpi_non_aging [data-testid="stMetricValue"] { color: #047857; }
+.st-key-kpi_rate [data-testid="stMetricValue"] { color: #b45309; }
+.st-key-kpi_rate [data-testid="stProgressBar"] > div {
+    background-color: #f4ddb6;
+}
+.st-key-kpi_rate [role="progressbar"] > div,
+.st-key-kpi_rate [data-testid="stProgressBar"] > div > div {
+    background-color: #d97706;
+}
+.st-key-inventory_header [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+    background-color: #fff;
+    border-color: var(--inventory-border);
+    border-radius: 0.5rem;
+}
+
+.st-key-vehicle_list {
+    gap: 0.55rem !important;
+    scrollbar-gutter: stable;
+    overscroll-behavior-y: contain;
+    padding: 0.1rem 0.35rem 0.5rem 0.1rem;
+}
+.st-key-vehicle_list [data-testid="stVerticalBlock"][class*="st-key-vehicle_card_"] {
+    background-color: #fff;
+    border-color: var(--inventory-border);
+    border-radius: 0.7rem;
+    box-shadow: 0 2px 8px rgba(24,52,84,.035);
+    padding: 0.7rem;
+    flex-shrink: 0;
+}
+.st-key-vehicle_list h3 {
+    color: var(--inventory-navy);
+    font-size: 1.12rem;
+    font-weight: 650;
+    padding: 0.1rem 0;
+}
+.st-key-vehicle_list [data-testid="stImage"] img {
+    border-radius: 0.55rem;
+}
+.st-key-vehicle_list [data-testid="stButton"] button:not(:disabled) {
+    background: var(--inventory-navy);
+    color: white;
+    border-color: var(--inventory-navy);
+    border-radius: 0.45rem;
+}
+.st-key-vehicle_list [data-testid="stButton"] button:not(:disabled):hover {
+    background: #254a73;
+    border-color: #254a73;
+}
+.st-key-vehicle_list [data-testid="stButton"] button:disabled {
+    background: #edf1f5;
+    color: #78879a;
+    border-color: #e3e8ef;
+}
+.st-key-vehicle_list [class*="st-key-cancel_"] button:not(:disabled) {
+    background: white;
+    border-color: #cad5e0;
+    color: var(--inventory-navy);
+}
+.st-key-vehicle_list [class*="st-key-cancel_"] button:not(:disabled):hover {
+    background: #f0f4f8;
+    color: var(--inventory-navy);
+}
+
+/* Use a genuine Streamlit sidebar and local section links, rather than
+   adding controls for unimplemented pages. */
+[data-testid="stSidebar"] {
+    background: white;
+    border-right: 1px solid var(--inventory-border);
+}
+.inventory-brand {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #fff;
+    background: var(--inventory-navy);
+    border-radius: 0.85rem;
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 1.2rem;
+}
+.inventory-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-items: center;
+}
+.inventory-rail a,
+.inventory-rail button.inventory-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 68px;
+    min-height: 60px;
+    gap: 0.25rem;
+    border-radius: 0.65rem;
+    text-decoration: none;
+    color: #47617d;
+    font-size: 0.68rem;
+    font-weight: 600;
+}
+.inventory-rail button.inventory-placeholder {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: #667b91;
+    cursor: not-allowed;
+    opacity: 0.85;
+}
+.inventory-rail a:hover,
+.inventory-rail a:focus-visible {
+    background: #e7effa;
+    color: var(--inventory-navy);
+    outline: 2px solid #93b6e5;
+    outline-offset: 2px;
+}
+.inventory-rail a.inventory-current {
+    background: #e7effa;
+    color: #1d4d87;
+}
+.rail-icon {
+    font-family: "Material Symbols Rounded";
+    font-weight: 400;
+    font-style: normal;
+    font-size: 24px;
+    font-feature-settings: "liga";
+    -webkit-font-smoothing: antialiased;
+    line-height: 1;
+}
+
+/* Desktop: a native scroll surface with a positive, viewport-aware height.
+   A previous flex-grow approach explicitly set the wrapper to zero height
+   and clipped every vehicle in the browser. Do not constrain the workspace
+   or depend on a parent flex sizing calculation here. The normal document
+   flow keeps all cards reachable even if the available viewport is small. */
+@media (min-width: 1000px) and (min-height: 650px) {
+    [data-testid="stSidebar"][data-collapsed="false"] {
+        width: 90px !important;
+        min-width: 90px !important;
+        max-width: 90px !important;
+    }
+    [data-testid="stSidebarUserContent"] {
+        padding: 1rem 0.3rem !important;
+    }
+    [data-testid="stSidebarHeader"] {
+        padding: 0.4rem 0.45rem !important;
+    }
+    [data-testid="stSidebarResizeHandle"] {
+        display: none;
+    }
+    [data-testid="stMainBlockContainer"] {
+        padding-top: 3.1rem;
+        padding-bottom: 0.7rem;
+    }
+    .st-key-vehicle_list,
+    [data-testid="stLayoutWrapper"]:has(> .st-key-vehicle_list) {
+        --vehicle-list-height: clamp(260px, calc(100dvh - 440px), 850px);
+        height: var(--vehicle-list-height) !important;
+        min-height: 260px !important;
+        max-height: none !important;
+        flex: 0 0 auto !important;
+    }
+    .st-key-vehicle_list {
+        overflow-y: auto !important;
+        overscroll-behavior-y: contain;
+    }
+}
+
+/* For small screens, use ordinary page scrolling rather than trapping
+   the user in a short nested scroll surface. */
+@media (max-width: 999px), (max-height: 649px) {
+    .st-key-vehicle_list,
+    [data-testid="stLayoutWrapper"]:has(> .st-key-vehicle_list) {
+        height: auto !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+    }
+    [data-testid="stMainBlockContainer"] {
+        padding: 3rem 1rem 1rem;
+    }
+}
+.st-key-clear_filters button {
+    min-height: 2.5rem;
+    border-radius: 0.5rem;
+    background: white;
+    border-color: #cad5e0;
+    color: var(--inventory-navy);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.st-key-clear_filters button:hover {
+    background: #e7effa;
+    border-color: #94b5d9;
+    color: var(--inventory-navy);
+}

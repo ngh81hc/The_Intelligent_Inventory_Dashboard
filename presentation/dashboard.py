@@ -1,6 +1,7 @@
 """Dashboard UI component."""
 from datetime import date
 import logging
+from pathlib import Path
 
 import streamlit as st
 
@@ -43,38 +44,82 @@ ACTION_OPTIONS = [
 # --------------------------------------------------
 
 def render_inventory_kpis(summary: dict) -> None:
-    """Display the calculated KPIs without applying the vehicle filters."""
+    """Display the overall KPIs in compact, semantically colored cards."""
     st.caption("Overall inventory · All vehicles")
-    total_col, aging_col, non_aging_col, rate_col = st.columns(4)
+    with st.container(key="kpi_cards", gap="xsmall"):
+        total_col, aging_col, non_aging_col, rate_col = st.columns(4)
 
-    with total_col:
-        st.metric("Total Inventory", summary["total_count"], border=True)
-    with aging_col:
-        st.metric(
-            "Aging Stock",
-            summary["aging_count"],
-            border=True,
-            help="Vehicles in stock for more than 90 days.",
-        )
-    with non_aging_col:
-        st.metric(
-            "Non-aging Stock",
-            summary["non_aging_count"],
-            border=True,
-            help="Vehicles in stock for 90 days or less.",
-        )
-    with rate_col:
-        st.metric(
-            "Aging Rate",
-            f'{summary["aging_rate"]:.1f}%',
-            border=True,
-            help="Percentage of all vehicles that are aging.",
-        )
+        with total_col:
+            with st.container(key="kpi_total", border=True, gap="xxsmall"):
+                st.metric(
+                    "Total Inventory", summary["total_count"],
+                    icon=":material/directions_car:",
+                )
+        with aging_col:
+            with st.container(key="kpi_aging", border=True, gap="xxsmall"):
+                st.metric(
+                    "Aging Stock", summary["aging_count"],
+                    help="Vehicles in stock for more than 90 days.",
+                    icon=":material/schedule:",
+                )
+                st.caption("Over 90 days")
+        with non_aging_col:
+            with st.container(key="kpi_non_aging", border=True, gap="xxsmall"):
+                st.metric(
+                    "Non-aging Stock", summary["non_aging_count"],
+                    help="Vehicles in stock for 90 days or less.",
+                    icon=":material/check_circle:",
+                )
+                st.caption("Within 90 days")
+        with rate_col:
+            with st.container(key="kpi_rate", border=True, gap="xxsmall"):
+                st.metric(
+                    "Aging Rate", f'{summary["aging_rate"]:.1f}%',
+                    help="Percentage of all vehicles that are aging.",
+                    icon=":material/monitoring:",
+                )
+                st.progress(summary["aging_rate"] / 100)
+
+
+def render_sidebar() -> None:
+    """Render section shortcuts and two explicitly disabled future items."""
+    with st.sidebar:
+        st.html("""
+            <div class="inventory-brand" aria-label="Inventory dashboard">
+                <span class="rail-icon" aria-hidden="true">directions_car</span>
+            </div>
+            <nav class="inventory-rail" aria-label="Dashboard sections">
+                <a href="#overview" title="Overview">
+                    <span class="rail-icon" aria-hidden="true">dashboard</span>
+                    <span>Overview</span>
+                </a>
+                <a class="inventory-current" href="#vehicle-inventory" title="Vehicle inventory">
+                    <span class="rail-icon" aria-hidden="true">directions_car</span>
+                    <span>Inventory</span>
+                </a>
+                <button class="inventory-placeholder" type="button" disabled
+                        title="Statistics (not available in this demo)">
+                    <span class="rail-icon" aria-hidden="true">monitoring</span>
+                    <span>Statistics</span>
+                </button>
+                <button class="inventory-placeholder" type="button" disabled
+                        title="Settings (not available in this demo)">
+                    <span class="rail-icon" aria-hidden="true">settings</span>
+                    <span>Settings</span>
+                </button>
+            </nav>
+        """)
 
 
 # --------------------------------------------------
 # Inventory Filters
 # --------------------------------------------------
+
+def clear_inventory_filters() -> None:
+    """Reset all three filter widgets before Streamlit reruns the page."""
+    for key in ("filter_make", "filter_model", "filter_age"):
+        st.session_state[key] = ALL
+
 
 def render_filters(vehicles: list[dict]) -> tuple:
     """Render inventory filtering controls."""
@@ -83,7 +128,9 @@ def render_filters(vehicles: list[dict]) -> tuple:
         vehicle["make"] for vehicle in vehicles
     })
 
-    make_col, model_col, age_col = st.columns(3)
+    make_col, model_col, age_col, clear_col = st.columns(
+        [1, 1, 1, 0.55], vertical_alignment="bottom"
+    )
 
     with make_col:
         selected_make = st.selectbox(
@@ -117,6 +164,15 @@ def render_filters(vehicles: list[dict]) -> tuple:
             "Stock Age",
             list(AGE_FILTERS.keys()),
             key="filter_age"
+        )
+
+    with clear_col:
+        st.button(
+            "Clear Filters",
+            key="clear_filters",
+            icon=":material/filter_alt_off:",
+            width="stretch",
+            on_click=clear_inventory_filters,
         )
 
     return selected_make, selected_model, selected_age
@@ -280,10 +336,10 @@ def render_vehicle(
 ) -> None:
     """Render an individual vehicle inventory record."""
 
-    with st.container(border=True):
+    with st.container(border=True, key=f'vehicle_card_{vehicle["vin"]}', gap="xsmall"):
 
         image_col, info_col, price_col, age_col, action_col = st.columns(
-            [2.7, 3, 1.4, 1.7, 3]
+            [2.25, 3, 1.4, 1.9, 2.8]
         )
 
         with image_col:
@@ -310,9 +366,9 @@ def render_vehicle(
             st.write(f'**{vehicle["stock_age"]} days**')
 
             if vehicle["is_aging"]:
-                st.markdown("🔴 **AGING STOCK**")
+                st.badge("AGING STOCK", color="red", icon=":material/schedule:")
             else:
-                st.markdown("🟢 **Within 90 days**")
+                st.badge("Within 90 days", color="green", icon=":material/check_circle:")
 
         with action_col:
 
@@ -328,9 +384,18 @@ def render_vehicle(
 # --------------------------------------------------
 
 def render_dashboard() -> None:
-    """Render the dealership inventory dashboard."""
+    """Render the dashboard shell and its scrollable vehicle workspace."""
+    st.html(Path(__file__).with_name("styles.css"))
+    render_sidebar()
 
-    st.title("Intelligent Inventory Dashboard")
+    with st.container(key="dashboard_workspace", gap="xsmall"):
+        render_inventory_workspace()
+
+
+def render_inventory_workspace() -> None:
+    """Keep overview and inventory controls above the scrolling list."""
+
+    st.title("Intelligent Inventory Dashboard", anchor="overview")
 
     if "editing_vin" not in st.session_state:
         st.session_state["editing_vin"] = None
@@ -349,9 +414,9 @@ def render_dashboard() -> None:
         summary = get_inventory_summary(all_vehicles)
         render_inventory_kpis(summary)
 
-        selected_make, selected_model, selected_age = (
-            render_filters(all_vehicles)
-        )
+        with st.container(key="inventory_header", gap="xsmall"):
+            st.subheader("Vehicle Inventory", anchor="vehicle-inventory")
+            selected_make, selected_model, selected_age = render_filters(all_vehicles)
 
         min_age, max_age = AGE_FILTERS[selected_age]
 
@@ -434,14 +499,19 @@ def render_dashboard() -> None:
         if vehicle["is_aging"] and action_available
     ]
 
-    st.divider()
-    st.subheader("Vehicle Inventory")
-    st.caption(f"{len(vehicles)} vehicle(s) found · Vehicle images are illustrative.")
+    # The overall number is already visible in the KPI card. A result
+    # count is useful only when the user has narrowed the vehicle list.
+    filters_active = any(
+        value != ALL for value in (selected_make, selected_model, selected_age)
+    )
+    if filters_active:
+        st.caption(f"{len(vehicles)} vehicle(s) found · Vehicle images are illustrative.")
+    else:
+        st.caption("Vehicle images are illustrative.")
 
-    # Render individual vehicle records.
-    for vehicle in vehicles:
-
-        render_vehicle(
-            vehicle,
-            action_available
-        )
+    # Native scroll container: list interactions remain Streamlit widgets.
+    # Use a real positive native height, with a bounded desktop CSS
+    # adjustment. Never rely on a zero-height flex item growing.
+    with st.container(height=400, border=False, key="vehicle_list", autoscroll=False):
+        for vehicle in vehicles:
+            render_vehicle(vehicle, action_available)

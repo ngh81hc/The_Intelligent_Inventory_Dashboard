@@ -1,0 +1,86 @@
+"""Structural smoke tests for the dashboard presentation enhancement.
+
+AppTest verifies component boundaries and available links. Actual viewport
+positioning, CSS styling and scrolling still require a browser check.
+"""
+from pathlib import Path
+import re
+import unittest
+
+from streamlit.testing.v1 import AppTest
+
+
+APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
+
+
+class TestDashboardLayout(unittest.TestCase):
+    def test_kpis_and_filters_are_outside_vehicle_scroll_container(self):
+        app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+        self.assertFalse(app.exception)
+
+        def get_section(key):
+            return next(block for block in app.get("flex_container")
+                        if block.proto.id.endswith(f"-{key}"))
+
+        kpis = get_section("kpi_cards")
+        controls = get_section("inventory_header")
+        vehicle_list = get_section("vehicle_list")
+
+        # Use a native fixed-height scroll container in the UI, instead
+        # of rendering static HTML or wrapping all dashboard content.
+        self.assertGreater(vehicle_list.proto.height_config.pixel_height, 0)
+        self.assertEqual(len(kpis.get("metric")), 4)
+        self.assertEqual(len(controls.get("selectbox")), 3)
+        self.assertEqual(controls.get("button")[0].key, "clear_filters")
+        self.assertEqual(len(vehicle_list.get("image")), 20)
+        self.assertEqual(len(vehicle_list.get("metric")), 0)
+        self.assertEqual(len(vehicle_list.get("selectbox")), 0)
+        self.assertFalse(any("20 vehicle(s) found" in c.value for c in app.caption))
+
+    def test_clear_filters_restores_all_vehicles_and_reset_widgets(self):
+        app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+        original_metrics = {metric.label: metric.value for metric in app.metric}
+
+        app.selectbox(key="filter_make").select("Toyota").run()
+        app.selectbox(key="filter_model").select("Corolla").run()
+        app.selectbox(key="filter_age").select("More than 90 days").run()
+
+        self.assertFalse(app.exception)
+        self.assertTrue(any("No vehicles match" in info.value for info in app.info))
+        app.button(key="clear_filters").click().run()
+
+        self.assertFalse(app.exception)
+        for key in ("filter_make", "filter_model", "filter_age"):
+            self.assertEqual(app.selectbox(key=key).value, "All")
+        self.assertEqual(len(app.get("image")), 20)
+        self.assertEqual({metric.label: metric.value for metric in app.metric}, original_metrics)
+
+    def test_desktop_vehicle_list_has_positive_height_floor(self):
+        # AppTest cannot evaluate browser layout. This targeted stylesheet
+        # guard catches the exact zero-height regression from the previous
+        # desktop sizing approach; it complements browser verification.
+        css = (APP_PATH.parent / "presentation" / "styles.css").read_text(encoding="utf-8")
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        desktop_rules = css.split("@media (min-width: 1000px) and (min-height: 650px)", 1)[1]
+        desktop_rules = desktop_rules.split("@media (max-width:", 1)[0]
+        self.assertRegex(desktop_rules, r"--vehicle-list-height:\s*clamp\(260px,")
+        self.assertRegex(desktop_rules, r"min-height:\s*260px\s*!important")
+        self.assertNotRegex(desktop_rules, r"(?<![-\w])height:\s*0(?:px)?\s*(?:!important)?;")
+
+    def test_sidebar_links_target_existing_sections(self):
+        app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+        self.assertFalse(app.exception)
+        sidebar_html = "".join(item.proto.body for item in app.sidebar.get("html"))
+        self.assertIn('href="#overview"', sidebar_html)
+        self.assertIn('href="#vehicle-inventory"', sidebar_html)
+        for name in ("Statistics", "Settings"):
+            self.assertRegex(sidebar_html, rf'<button[^>]*disabled[^>]*title="{name}[^"]*"')
+        self.assertEqual(app.title[0].proto.anchor, "overview")
+        self.assertTrue(any(
+            header.proto.anchor == "vehicle-inventory"
+            for header in app.subheader
+        ))
+
+
+if __name__ == "__main__":
+    unittest.main()

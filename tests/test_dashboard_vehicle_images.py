@@ -55,9 +55,11 @@ class TestDashboardVehicleImages(unittest.TestCase):
             len([notice for notice in app.info if notice.value == "Image unavailable"]),
             2
         )
-        self.assertTrue(any(
-            "20 vehicle(s) found" in caption.value for caption in app.caption
-        ))
+        # The overall count is displayed once in the KPI card, not
+        # repeated in the unfiltered list header.
+        self.assertEqual(next(m.value for m in app.metric if m.label == "Total Inventory"), "20")
+        self.assertFalse(any("20 vehicle(s) found" in c.value for c in app.caption))
+        self.assertTrue(any("Vehicle images are illustrative" in c.value for c in app.caption))
 
 
 if __name__ == "__main__":

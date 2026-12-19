@@ -13,5 +13,10 @@
         "vin": "TEST0000000000001",
         "proposed_action": "Promote vehicle",
         "updated_at": "2026-12-18T16:05:51+00:00"
+    },
+    {
+        "vin": "TEST0000000000007",
+        "proposed_action": "Promote vehicle",
+        "updated_at": "2026-12-19T06:14:12+00:00"
     }
 ]
