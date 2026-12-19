@@ -273,6 +273,7 @@ def render_action_controls(
                 "Save",
                 key=f"save_{vin}",
                 type="primary",
+                width="stretch",
                 disabled=selected_action is None,
                 on_click=persist_action_edit,
                 args=(vin,)
@@ -281,6 +282,7 @@ def render_action_controls(
             st.button(
                 "Cancel",
                 key=f"cancel_{vin}",
+                width="stretch",
                 on_click=cancel_action_edit,
                 args=(vin,)
             )
@@ -339,7 +341,8 @@ def render_vehicle(
     with st.container(border=True, key=f'vehicle_card_{vehicle["vin"]}', gap="xsmall"):
 
         image_col, info_col, price_col, age_col, action_col = st.columns(
-            [2.25, 3, 1.4, 1.9, 2.8]
+            [1.9, 3.0, 1.6, 2.15, 2.9],
+            gap="small", vertical_alignment="center"
         )
 
         with image_col:

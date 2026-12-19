@@ -1,8 +1,8 @@
 [
     {
         "vin": "TEST0000000000005",
-        "proposed_action": "Promote vehicle",
-        "updated_at": "2026-12-18T15:59:09+00:00"
+        "proposed_action": "Reduce price",
+        "updated_at": "2026-12-19T07:21:15+00:00"
     },
     {
         "vin": "TEST0000000000019",
@@ -11,8 +11,8 @@
     },
     {
         "vin": "TEST0000000000001",
-        "proposed_action": "Promote vehicle",
-        "updated_at": "2026-12-18T16:05:51+00:00"
+        "proposed_action": "Transfer to another dealership",
+        "updated_at": "2026-12-19T06:58:40+00:00"
     },
     {
         "vin": "TEST0000000000007",

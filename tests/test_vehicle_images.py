@@ -1,4 +1,5 @@
 """Vehicle-image reference and inventory regression tests."""
+from collections import Counter
 from datetime import date
 import hashlib
 import json
@@ -15,19 +16,31 @@ class TestVehicleImageReferences(unittest.TestCase):
 
     def test_all_mock_records_have_local_images(self):
         vehicles = get_vehicles()
-        self.assertEqual(len(vehicles), 20)
-        self.assertEqual(len({v["vin"] for v in vehicles}), 20)
-        self.assertEqual(len({(v["make"], v["model"]) for v in vehicles}), 20)
-        self.assertEqual(len({v["image_ref"] for v in vehicles}), 20)
+        self.assertEqual(len(vehicles), 40)
+        self.assertEqual(len({v["vin"] for v in vehicles}), 40)
+        model_counts = Counter((v["make"], v["model"]) for v in vehicles)
+        self.assertEqual(len(model_counts), 25)
+        # Fifteen distinct models occur twice; the other ten occur once.
+        self.assertEqual(Counter(model_counts.values()), {1: 10, 2: 15})
+        make_counts = Counter(v["make"] for v in vehicles)
+        self.assertEqual(len(make_counts), 12)
+        self.assertTrue(all(2 <= count <= 4 for count in make_counts.values()))
+        self.assertEqual(set(make_counts.values()), {2, 3, 4})
+        self.assertEqual(len({v["image_ref"] for v in vehicles}), 25)
         self.assertEqual(
             len({hashlib.sha256(Path(v["image_path"]).read_bytes()).hexdigest() for v in vehicles}),
-            20
+            25
         )
         self.assertEqual(
-            {v["make"] for v in vehicles},
+            set(make_counts),
             {"Toyota", "Honda", "BMW", "Mazda", "Nissan",
-             "Mitsubishi", "Renault", "Changan"}
+             "Mitsubishi", "Renault", "Changan", "Ford", "Hyundai", "Kia", "Audi"}
         )
+
+        for make_model in model_counts:
+            group = [v for v in vehicles if (v["make"], v["model"]) == make_model]
+            self.assertEqual(len({v["image_ref"] for v in group}), 1)
+            self.assertEqual(len({v["price"] for v in group}), len(group))
 
         for vehicle in vehicles:
             with self.subTest(vin=vehicle["vin"]):
@@ -73,7 +86,7 @@ class TestVehicleImageReferences(unittest.TestCase):
             make="Nissan",
             reference_date=date(2026, 12, 18)
         )
-        self.assertEqual(len(vehicles), 2)
+        self.assertEqual(len(vehicles), 4)
 
         for vehicle in vehicles:
             self.assertTrue(Path(vehicle["image_path"]).is_file())

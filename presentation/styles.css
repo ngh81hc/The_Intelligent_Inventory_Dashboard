@@ -62,6 +62,53 @@
 .st-key-kpi_rate [data-testid="stProgressBar"] > div > div {
     background-color: #d97706;
 }
+/* Selectbox controls use React Aria in the tested Streamlit 1.68 version.
+   Center the entered/selected value, while leaving the field label and
+   dropdown options left-aligned for scanning. Keep the open/clear controls
+   clickable and preserve native keyboard behaviour. */
+.st-key-dashboard_workspace [data-testid="stSelectbox"] [role="group"] {
+    background-color: #fff;
+    border-color: var(--inventory-border);
+    border-radius: 0.5rem;
+    align-items: center;
+}
+.st-key-dashboard_workspace [data-testid="stSelectbox"] input[role="combobox"] {
+    text-align: center;
+    padding-inline-start: 2.75rem;
+    padding-inline-end: 0.75rem;
+}
+.st-key-dashboard_workspace [data-testid="stSelectbox"] [role="group"]:has(> button[aria-label="Clear value"]) input[role="combobox"] {
+    padding-inline-start: 4.25rem;
+}
+.st-key-dashboard_workspace [data-testid="stTextInput"] input,
+.st-key-dashboard_workspace [data-testid="stTextArea"] textarea,
+.st-key-dashboard_workspace [data-testid="stNumberInput"] input {
+    text-align: center;
+}
+.st-key-dashboard_workspace [data-testid="stButton"] button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+}
+/* Center the actual text box, not only the outer button. Streamlit's
+   inline paragraph otherwise retains a taller parent line box. */
+.st-key-dashboard_workspace [data-testid="stButton"] button > div,
+.st-key-dashboard_workspace [data-testid="stButton"] button [data-testid="stMarkdownContainer"] {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    line-height: 1.2;
+    margin: 0 !important;
+    padding: 0;
+}
+.st-key-dashboard_workspace [data-testid="stButton"] button p {
+    display: block;
+    text-align: center;
+    margin: 0 !important;
+    padding: 0;
+    line-height: 1.2;
+}
 .st-key-inventory_header [data-testid="stSelectbox"] [data-baseweb="select"] > div {
     background-color: #fff;
     border-color: var(--inventory-border);
@@ -183,11 +230,9 @@
     line-height: 1;
 }
 
-/* Desktop: a native scroll surface with a positive, viewport-aware height.
-   A previous flex-grow approach explicitly set the wrapper to zero height
-   and clipped every vehicle in the browser. Do not constrain the workspace
-   or depend on a parent flex sizing calculation here. The normal document
-   flow keeps all cards reachable even if the available viewport is small. */
+/* Compact desktop layout. Keep Streamlit's native controls and its
+   positive-height independent list. On narrow/short screens, the
+   fallback below keeps all widgets reachable with normal page scrolling. */
 @media (min-width: 1000px) and (min-height: 650px) {
     [data-testid="stSidebar"][data-collapsed="false"] {
         width: 90px !important;
@@ -204,12 +249,194 @@
         display: none;
     }
     [data-testid="stMainBlockContainer"] {
-        padding-top: 3.1rem;
-        padding-bottom: 0.7rem;
+        padding-top: 1rem;
+        padding-bottom: 0.5rem;
+    }
+    /* Retain the toolbar on the right without covering the compact title. */
+    [data-testid="stHeader"] {
+        background: transparent;
+        pointer-events: none;
+    }
+    [data-testid="stHeader"] button,
+    [data-testid="stHeader"] a {
+        pointer-events: auto;
+    }
+    .st-key-dashboard_workspace {
+        gap: 0.35rem !important;
+    }
+    /* Streamlit normally offsets the final paragraph margin by one rem.
+       Reset both sides of that contract before reducing vertical gaps. */
+    .st-key-dashboard_workspace [data-testid="stMarkdownContainer"],
+    .st-key-dashboard_workspace [data-testid="stCaptionContainer"] {
+        margin-bottom: 0 !important;
+    }
+    .st-key-dashboard_workspace [data-testid="stMarkdownContainer"] p,
+    .st-key-dashboard_workspace [data-testid="stCaptionContainer"] p {
+        margin: 0 !important;
+    }
+    .st-key-dashboard_workspace h1 {
+        font-size: 1.72rem;
+        line-height: 1.15;
+        padding: 0;
+    }
+    .st-key-dashboard_workspace h2,
+    .st-key-inventory_header h3 {
+        font-size: 1.22rem;
+        line-height: 1.2;
+        padding: 0;
+    }
+    .st-key-dashboard_workspace [data-testid="stCaptionContainer"] p {
+        font-size: 0.75rem;
+        line-height: 1.25;
+    }
+    /* Equal, shorter KPI cards. Notes stay visible in the same card. */
+    .st-key-kpi_cards [data-testid="stVerticalBlock"][class*="st-key-kpi_"]:not(.st-key-kpi_cards) {
+        min-height: 58px;
+        padding: 0.38rem 0.75rem;
+        gap: 0.12rem;
+        position: relative;
+    }
+    /* Label and value share one horizontal row. The smaller secondary
+       notes and progress bar remain in the footer of their KPI cards. */
+    .st-key-kpi_cards [data-testid="stMetric"] > div {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.45rem;
+    }
+    .st-key-kpi_cards [data-testid="stMetricLabel"] {
+        width: auto;
+        min-width: 0;
+        flex: 0 1 auto;
+        align-self: center;
+        margin: 0;
+    }
+    .st-key-kpi_cards [data-testid="stMetricLabel"] p {
+        font-size: 0.8rem;
+    }
+    .st-key-kpi_cards [data-testid="stMetricValue"] {
+        width: auto;
+        flex: 0 0 auto;
+        align-self: center;
+        padding-bottom: 0;
+        font-size: 1.6rem;
+        line-height: 1.15;
+        text-align: right;
+    }
+    .st-key-kpi_cards [data-testid="stMetricValue"] > div {
+        line-height: 1.15;
+    }
+    .st-key-kpi_cards [data-testid="stProgressBar"] > div {
+        height: 5px;
+    }
+    .st-key-kpi_rate > [data-testid="stElementContainer"]:last-child {
+        position: absolute;
+        left: 0.75rem;
+        right: 0.75rem;
+        bottom: 0.45rem;
+        width: auto;
+    }
+    .st-key-kpi_aging > [data-testid="stElementContainer"]:last-child,
+    .st-key-kpi_non_aging > [data-testid="stElementContainer"]:last-child {
+        position: absolute;
+        right: 0.75rem;
+        bottom: 0.55rem;
+        width: auto;
+    }
+    .st-key-inventory_header {
+        gap: 0.35rem !important;
+    }
+    /* Native labels stay associated with their controls. On desktop,
+       arrange each label beside its shortened selectbox rather than above. */
+    .st-key-inventory_header [data-testid="stSelectbox"] {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        align-items: center;
+        column-gap: 0.65rem;
+    }
+    .st-key-inventory_header [data-testid="stWidgetLabel"] {
+        min-height: 0;
+        margin: 0;
+        align-self: center;
+    }
+    .st-key-inventory_header [data-testid="stWidgetLabel"] p {
+        font-size: 0.8rem;
+        line-height: 1.25;
+    }
+    .st-key-inventory_header .react-aria-ComboBox {
+        min-width: 0;
+    }
+    .st-key-inventory_header [data-testid="stSelectbox"] [role="group"] {
+        min-height: 32px;
+        height: 32px;
+    }
+    .st-key-inventory_header [data-testid="stSelectbox"] input[role="combobox"] {
+        min-height: 0;
+        height: 100%;
+        font-size: 0.85rem;
+    }
+    .st-key-inventory_header [data-testid="stSelectbox"] [role="group"] > button {
+        min-height: 0;
+        height: 100%;
+    }
+    .st-key-inventory_header .st-key-clear_filters button {
+        min-height: 32px;
+        height: 32px;
+        padding: 0.2rem 0.6rem;
+        font-size: 0.85rem;
+    }
+    .st-key-vehicle_list {
+        /* Fit four complete rows: 3 inter-card gaps plus the combined
+           top/bottom list padding consume 1.6rem. Let content grow when
+           an Action editor opens or an unusually long value wraps. */
+        --vehicle-row-gap: 0.4rem;
+        --vehicle-row-height: max(86px, calc((var(--vehicle-list-height) - 1.6rem) / 4));
+        --vehicle-photo-height: calc(var(--vehicle-row-height) - 0.8rem - 2px);
+        gap: var(--vehicle-row-gap) !important;
+        padding: 0.1rem 0.35rem 0.3rem 0.1rem;
+    }
+    .st-key-vehicle_list [data-testid="stVerticalBlock"][class*="st-key-vehicle_card_"] {
+        padding: 0.4rem 0.65rem;
+        min-height: var(--vehicle-row-height);
+        box-sizing: border-box;
+        gap: 0;
+        flex: 0 0 auto;
+        justify-content: center;
+    }
+    .st-key-vehicle_list [data-testid="stVerticalBlock"][class*="st-key-vehicle_card_"] [data-testid="stVerticalBlock"] {
+        gap: 0.15rem;
+    }
+    .st-key-vehicle_list h3 {
+        font-size: 1rem;
+        line-height: 1.2;
+        padding: 0;
+    }
+    .st-key-vehicle_list [data-testid="stMarkdownContainer"] p {
+        font-size: 0.85rem;
+        line-height: 1.28;
+    }
+    .st-key-vehicle_list [data-testid="stCaptionContainer"] p {
+        font-size: 0.72rem;
+        line-height: 1.25;
+    }
+    .st-key-vehicle_list [data-testid="stImage"] img {
+        width: min(100%, calc(var(--vehicle-photo-height) * 4 / 3));
+        height: var(--vehicle-photo-height);
+        object-fit: contain;
+        margin-inline: auto;
+        border-radius: 0.45rem;
+    }
+    .st-key-vehicle_list [data-testid="stButton"] button {
+        min-height: 28px;
+        padding: 0.15rem 0.55rem;
+    }
+    .st-key-vehicle_list [data-testid="stButton"] button p {
+        font-size: 0.8rem;
     }
     .st-key-vehicle_list,
     [data-testid="stLayoutWrapper"]:has(> .st-key-vehicle_list) {
-        --vehicle-list-height: clamp(260px, calc(100dvh - 440px), 850px);
+        --vehicle-list-height: clamp(260px, calc(100dvh - 232px), 1100px);
         height: var(--vehicle-list-height) !important;
         min-height: 260px !important;
         max-height: none !important;
@@ -229,6 +456,7 @@
         height: auto !important;
         max-height: none !important;
         min-height: 0 !important;
+        flex: 0 0 auto !important;
         overflow: visible !important;
     }
     [data-testid="stMainBlockContainer"] {

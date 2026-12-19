@@ -3,9 +3,13 @@
 AppTest verifies component boundaries and available links. Actual viewport
 positioning, CSS styling and scrolling still require a browser check.
 """
+from datetime import date
 from pathlib import Path
 import re
 import unittest
+from unittest.mock import patch
+
+from presentation import dashboard
 
 from streamlit.testing.v1 import AppTest
 
@@ -32,12 +36,16 @@ class TestDashboardLayout(unittest.TestCase):
         self.assertEqual(len(kpis.get("metric")), 4)
         self.assertEqual(len(controls.get("selectbox")), 3)
         self.assertEqual(controls.get("button")[0].key, "clear_filters")
-        self.assertEqual(len(vehicle_list.get("image")), 20)
+        self.assertEqual(len(vehicle_list.get("image")), 40)
         self.assertEqual(len(vehicle_list.get("metric")), 0)
         self.assertEqual(len(vehicle_list.get("selectbox")), 0)
-        self.assertFalse(any("20 vehicle(s) found" in c.value for c in app.caption))
+        self.assertFalse(any("40 vehicle(s) found" in c.value for c in app.caption))
 
     def test_clear_filters_restores_all_vehicles_and_reset_widgets(self):
+        date_patch = patch.object(dashboard, "date")
+        fixed_date = date_patch.start()
+        self.addCleanup(date_patch.stop)
+        fixed_date.today.return_value = date(2026, 12, 18)
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
         original_metrics = {metric.label: metric.value for metric in app.metric}
 
@@ -52,7 +60,7 @@ class TestDashboardLayout(unittest.TestCase):
         self.assertFalse(app.exception)
         for key in ("filter_make", "filter_model", "filter_age"):
             self.assertEqual(app.selectbox(key=key).value, "All")
-        self.assertEqual(len(app.get("image")), 20)
+        self.assertEqual(len(app.get("image")), 40)
         self.assertEqual({metric.label: metric.value for metric in app.metric}, original_metrics)
 
     def test_desktop_vehicle_list_has_positive_height_floor(self):

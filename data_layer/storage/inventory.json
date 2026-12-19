@@ -178,5 +178,185 @@
         "arrival_date": "2026-12-02",
         "price": 23100,
         "image_ref": "vehicle_images/changan_uni_v.jpg"
+    },
+    {
+        "vin": "TEST0000000000021",
+        "make": "Ford",
+        "model": "Focus",
+        "year": 2025,
+        "arrival_date": "2026-10-09",
+        "price": 24600,
+        "image_ref": "vehicle_images/ford_focus.jpg"
+    },
+    {
+        "vin": "TEST0000000000022",
+        "make": "Ford",
+        "model": "Mustang",
+        "year": 2025,
+        "arrival_date": "2026-07-29",
+        "price": 47500,
+        "image_ref": "vehicle_images/ford_mustang.jpg"
+    },
+    {
+        "vin": "TEST0000000000023",
+        "make": "Hyundai",
+        "model": "Tucson",
+        "year": 2026,
+        "arrival_date": "2026-11-13",
+        "price": 29800,
+        "image_ref": "vehicle_images/hyundai_tucson.jpg"
+    },
+    {
+        "vin": "TEST0000000000024",
+        "make": "Kia",
+        "model": "Sportage",
+        "year": 2025,
+        "arrival_date": "2026-08-25",
+        "price": 28400,
+        "image_ref": "vehicle_images/kia_sportage.jpg"
+    },
+    {
+        "vin": "TEST0000000000025",
+        "make": "Audi",
+        "model": "A4",
+        "year": 2026,
+        "arrival_date": "2026-12-03",
+        "price": 44900,
+        "image_ref": "vehicle_images/audi_a4.jpg"
+    },
+    {
+        "vin": "TEST0000000000026",
+        "make": "Changan",
+        "model": "UNI-V",
+        "year": 2026,
+        "arrival_date": "2026-10-19",
+        "price": 23600,
+        "image_ref": "vehicle_images/changan_uni_v.jpg"
+    },
+    {
+        "vin": "TEST0000000000027",
+        "make": "Honda",
+        "model": "Civic",
+        "year": 2025,
+        "arrival_date": "2026-12-09",
+        "price": 23100,
+        "image_ref": "vehicle_images/honda_civic.jpg"
+    },
+    {
+        "vin": "TEST0000000000028",
+        "make": "Renault",
+        "model": "Megane E-Tech",
+        "year": 2026,
+        "arrival_date": "2026-11-27",
+        "price": 22000,
+        "image_ref": "vehicle_images/renault_megane_e_tech.jpg"
+    },
+    {
+        "vin": "TEST0000000000029",
+        "make": "Renault",
+        "model": "Captur",
+        "year": 2025,
+        "arrival_date": "2026-09-26",
+        "price": 20500,
+        "image_ref": "vehicle_images/renault_captur.jpg"
+    },
+    {
+        "vin": "TEST0000000000030",
+        "make": "Mitsubishi",
+        "model": "Outlander",
+        "year": 2025,
+        "arrival_date": "2026-07-31",
+        "price": 32400,
+        "image_ref": "vehicle_images/mitsubishi_outlander.jpg"
+    },
+    {
+        "vin": "TEST0000000000031",
+        "make": "Toyota",
+        "model": "Camry",
+        "year": 2025,
+        "arrival_date": "2026-10-08",
+        "price": 28500,
+        "image_ref": "vehicle_images/toyota_camry.jpg"
+    },
+    {
+        "vin": "TEST0000000000032",
+        "make": "Mazda",
+        "model": "MX-5",
+        "year": 2026,
+        "arrival_date": "2026-11-26",
+        "price": 30300,
+        "image_ref": "vehicle_images/mazda_mx_5.jpg"
+    },
+    {
+        "vin": "TEST0000000000033",
+        "make": "Kia",
+        "model": "Sportage",
+        "year": 2025,
+        "arrival_date": "2026-09-11",
+        "price": 29300,
+        "image_ref": "vehicle_images/kia_sportage.jpg"
+    },
+    {
+        "vin": "TEST0000000000034",
+        "make": "BMW",
+        "model": "320i",
+        "year": 2025,
+        "arrival_date": "2026-08-05",
+        "price": 43800,
+        "image_ref": "vehicle_images/bmw_320i.jpg"
+    },
+    {
+        "vin": "TEST0000000000035",
+        "make": "Audi",
+        "model": "A4",
+        "year": 2026,
+        "arrival_date": "2026-10-13",
+        "price": 45800,
+        "image_ref": "vehicle_images/audi_a4.jpg"
+    },
+    {
+        "vin": "TEST0000000000036",
+        "make": "Nissan",
+        "model": "Altima",
+        "year": 2026,
+        "arrival_date": "2026-05-03",
+        "price": 26700,
+        "image_ref": "vehicle_images/nissan_altima.jpg"
+    },
+    {
+        "vin": "TEST0000000000037",
+        "make": "Hyundai",
+        "model": "Tucson",
+        "year": 2026,
+        "arrival_date": "2026-12-13",
+        "price": 29100,
+        "image_ref": "vehicle_images/hyundai_tucson.jpg"
+    },
+    {
+        "vin": "TEST0000000000038",
+        "make": "Ford",
+        "model": "Focus",
+        "year": 2025,
+        "arrival_date": "2026-05-07",
+        "price": 23900,
+        "image_ref": "vehicle_images/ford_focus.jpg"
+    },
+    {
+        "vin": "TEST0000000000039",
+        "make": "Mitsubishi",
+        "model": "Xpander",
+        "year": 2026,
+        "arrival_date": "2026-12-05",
+        "price": 35500,
+        "image_ref": "vehicle_images/mitsubishi_xpander.jpg"
+    },
+    {
+        "vin": "TEST0000000000040",
+        "make": "Nissan",
+        "model": "Qashqai",
+        "year": 2025,
+        "arrival_date": "2026-07-30",
+        "price": 23600,
+        "image_ref": "vehicle_images/nissan_qashqai.jpg"
     }
 ]

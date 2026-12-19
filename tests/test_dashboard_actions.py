@@ -63,7 +63,7 @@ class TestDashboardActions(unittest.TestCase):
             self.assert_healthy(app)
             self.assertTrue(app.button(key=f"edit_{COROLLA}").disabled)
             counts = (inventory.call_count, images.call_count, retrieval.call_count)
-            self.assertEqual(counts, (1, 20, 1))
+            self.assertEqual(counts, (1, 40, 1))
 
             # Existing action is preselected; another aging vehicle is locked.
             app.button(key=f"edit_{BMW}").click().run()
@@ -113,6 +113,38 @@ class TestDashboardActions(unittest.TestCase):
             self.assertEqual(inventory.call_count, 2)
             self.assertEqual(retrieval.call_count, 2)
             self.assertEqual(app.session_state["action_map"][BMW]["proposed_action"], "Reduce price")
+
+    def test_same_model_actions_are_independent_by_vin(self):
+        # Two BMW 320i stock units share the model but have unique VINs.
+        duplicate = "TEST0000000000034"
+        app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+        app.selectbox(key="filter_make").select("BMW").run()
+        app.selectbox(key="filter_model").select("320i").run()
+        self.assert_healthy(app)
+        self.assertEqual(len(app.get("image")), 2)
+        self.assertEqual(app.button(key=f"edit_{BMW}").label, "Edit Action")
+        self.assertEqual(app.button(key=f"edit_{duplicate}").label, "Propose Action")
+        app.button(key=f"edit_{duplicate}").click().run()
+        app.selectbox(key=f"draft_action_{duplicate}").select("Reduce price").run()
+        app.button(key=f"save_{duplicate}").click().run()
+        self.assert_healthy(app)
+        by_vin = {record["vin"]: record["proposed_action"] for record in self.get_records()}
+        self.assertEqual(by_vin, {BMW: "Promote vehicle", duplicate: "Reduce price"})
+
+    def test_same_model_can_have_different_action_eligibility(self):
+        # The second Camry arrived later and is not aging at the fixed date.
+        duplicate = "TEST0000000000031"
+        app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
+        app.selectbox(key="filter_make").select("Toyota").run()
+        app.selectbox(key="filter_model").select("Camry").run()
+        self.assert_healthy(app)
+        self.assertEqual(len(app.get("image")), 2)
+        self.assertFalse(app.button(key=f"edit_{CAMRY}").disabled)
+        self.assertTrue(app.button(key=f"edit_{duplicate}").disabled)
+        app.selectbox(key="filter_age").select("More than 90 days").run()
+        self.assert_healthy(app)
+        self.assertEqual(len(app.get("image")), 1)
+        self.assertFalse(app.button(key=f"edit_{CAMRY}").disabled)
 
     def test_save_error_keeps_draft_and_does_not_persist(self):
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()

@@ -18,13 +18,13 @@ class TestDashboardVehicleImages(unittest.TestCase):
     def test_all_images_and_make_filter(self):
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
         self.assertFalse(app.exception)
-        self.assertEqual(len(app.get("image")), 20)
+        self.assertEqual(len(app.get("image")), 40)
 
         app.selectbox(key="filter_make").select("Nissan").run()
         self.assertFalse(app.exception)
-        self.assertEqual(len(app.get("image")), 2)
+        self.assertEqual(len(app.get("image")), 4)
         self.assertTrue(any(
-            "2 vehicle(s) found" in caption.value for caption in app.caption
+            "4 vehicle(s) found" in caption.value for caption in app.caption
         ))
 
     def test_missing_or_unreadable_images_are_nonfatal(self):
@@ -50,15 +50,15 @@ class TestDashboardVehicleImages(unittest.TestCase):
             app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
 
         self.assertFalse(app.exception)
-        self.assertEqual(len(app.get("image")), 18)
+        self.assertEqual(len(app.get("image")), 37)
         self.assertEqual(
             len([notice for notice in app.info if notice.value == "Image unavailable"]),
-            2
+            3
         )
         # The overall count is displayed once in the KPI card, not
         # repeated in the unfiltered list header.
-        self.assertEqual(next(m.value for m in app.metric if m.label == "Total Inventory"), "20")
-        self.assertFalse(any("20 vehicle(s) found" in c.value for c in app.caption))
+        self.assertEqual(next(m.value for m in app.metric if m.label == "Total Inventory"), "40")
+        self.assertFalse(any("40 vehicle(s) found" in c.value for c in app.caption))
         self.assertTrue(any("Vehicle images are illustrative" in c.value for c in app.caption))
 
 
