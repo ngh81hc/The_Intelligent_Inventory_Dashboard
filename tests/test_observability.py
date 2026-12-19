@@ -184,10 +184,44 @@ class TestOperationTracing(unittest.TestCase):
                 self.assertTrue(any(r["component"].startswith("data_layer.")
                                     and r["event"] == "operation.completed"
                                     for r in related))
-        filter_make = next(e for e in user if e["message"] == "Apply filter: Make=BMW")
-        self.assertEqual(filter_make["record_count"], 4)
+        filters = [e for e in user if e["operation"] == "ui.filter.apply"]
+        self.assertEqual(filters[0]["record_count"], 4)
+        self.assertEqual(filters[0]["user_details"], {
+            "Filter": "Make", "SelectedValue": "BMW", "Make": "BMW",
+            "Model": "All", "StockAge": "All",
+        })
+        self.assertEqual(filters[1]["user_details"]["Model"], "320i")
+        self.assertEqual(filters[2]["user_details"]["StockAge"], "More than 90 days")
         reset = next(e for e in user if e["operation"] == "ui.filter.clear")
         self.assertEqual(reset["record_count"], 40)
+        self.assertEqual(reset["user_details"], {
+            "PreviousMake": "BMW", "PreviousModel": "320i",
+            "PreviousStockAge": "More than 90 days",
+            "Make": "All", "Model": "All", "StockAge": "All",
+        })
+        edit = next(e for e in user if e["operation"] == "ui.action.edit")
+        self.assertEqual(edit["message"], "User clicked Edit")
+        self.assertEqual(edit["user_details"], {
+            "Vehicle": "BMW 320i", "VIN": "******000005",
+            "CurrentAction": "Promote vehicle",
+        })
+        select = next(e for e in user if e["operation"] == "ui.action.select")
+        self.assertEqual(select["user_details"]["PreviousAction"], "Promote vehicle")
+        self.assertEqual(select["user_details"]["NewAction"], "Reduce price")
+        cancel = next(e for e in user if e["operation"] == "ui.action.cancel")
+        self.assertEqual(cancel["user_details"]["CurrentAction"], "Promote vehicle")
+        self.assertEqual(cancel["user_details"]["DraftAction"], "Reduce price")
+        self.assertIn("unchanged", cancel["message"])
+        propose = next(e for e in user if e["operation"] == "ui.action.propose")
+        self.assertEqual(propose["user_details"]["CurrentAction"], "Not yet")
+        save = next(e for e in user if e["operation"] == "ui.action.save")
+        self.assertEqual(save["user_details"], {
+            "Vehicle": "Toyota Camry", "VIN": "******000001",
+            "PreviousAction": "Not yet", "NewAction": "Promote vehicle",
+        })
+        self.assertEqual(save["message"], "User successfully saved proposed action")
+        self.assertEqual(save["record_count"], 1)
+        self.assertNotIn(camry, str(save["user_details"]))
 
     def test_failed_ui_save_logs_failure_and_retains_draft(self):
         app_path = Path(__file__).resolve().parents[1] / "app.py"
@@ -210,6 +244,85 @@ class TestOperationTracing(unittest.TestCase):
         self.assertEqual(completed["outcome"], "failure")
         self.assertEqual(completed["level"], "ERROR")
         self.assertEqual(completed["record_count"], 0)
+        self.assertEqual(completed["user_details"]["PreviousAction"], "Not yet")
+        self.assertEqual(completed["user_details"]["NewAction"], "Reduce price")
+        self.assertIn("no successful save confirmed", completed["message"])
+
+    def test_filter_log_records_actual_model_reset(self):
+        app_path = Path(__file__).resolve().parents[1] / "app.py"
+        with patch.object(obs, "configure_logging"), \
+             patch.object(dashboard, "date") as fixed_date:
+            fixed_date.today.return_value = date(2026, 12, 19)
+            app = AppTest.from_file(str(app_path), default_timeout=30).run()
+            app.selectbox(key="filter_make").select("BMW").run()
+            app.selectbox(key="filter_model").select("320i").run()
+            app.selectbox(key="filter_make").select("Toyota").run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.selectbox(key="filter_model").value, "All")
+        records = [e for e in self.capture.entries if
+                   e["operation"] == "ui.filter.apply"
+                   and e.get("user_details", {}).get("SelectedValue") == "Toyota"]
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["user_details"]["Model"], "320i")
+        self.assertEqual(records[1]["user_details"]["Model"], "All")
+        self.assertEqual(records[1]["outcome"], "success")
+        self.assertEqual(records[0]["correlation_id"], records[1]["correlation_id"])
+
+    def test_repeated_draft_selection_and_blank_save_are_logged_accurately(self):
+        app_path = Path(__file__).resolve().parents[1] / "app.py"
+        vin = "TEST0000000000005"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "actions.json"
+            path.write_text(json.dumps([{"vin": vin, "proposed_action": "Promote vehicle"}]))
+            with patch.object(action_repository, "get_actions",
+                              partial(action_repository.get_actions, path=path)), \
+                 patch.object(action_repository, "upsert_action",
+                              partial(action_repository.upsert_action, path=path)), \
+                 patch.object(obs, "configure_logging"), \
+                 patch.object(dashboard, "date") as fixed_date:
+                fixed_date.today.return_value = date(2026, 12, 19)
+                app = AppTest.from_file(str(app_path), default_timeout=30).run()
+                app.button(key=f"edit_{vin}").click().run()
+                app.selectbox(key=f"draft_action_{vin}").select("Reduce price").run()
+                app.selectbox(key=f"draft_action_{vin}").select(dashboard.BLANK_ACTION_OPTION).run()
+                app.button(key=f"save_{vin}").click().run()
+                self.assertFalse(app.exception)
+                self.assertEqual(json.loads(path.read_text())[0]["proposed_action"], "")
+                self.assertEqual(app.button(key=f"edit_{vin}").label, "Propose")
+        events = [e for e in self.capture.entries if e["event"] == "user.completed"]
+        selections = [e["user_details"] for e in events if e["operation"] == "ui.action.select"]
+        self.assertEqual([(e["PreviousAction"], e["NewAction"]) for e in selections], [
+            ("Promote vehicle", "Reduce price"), ("Reduce price", "None (No action)"),
+        ])
+        saved = next(e for e in events if e["operation"] == "ui.action.save")
+        self.assertEqual(saved["user_details"]["PreviousAction"], "Promote vehicle")
+        self.assertEqual(saved["user_details"]["NewAction"], "Not yet")
+        self.assertEqual(saved["outcome"], "success")
+
+    def test_user_details_are_whitelisted_and_escaped_in_blocks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            handler = obs.DailyLogHandler(Path(directory))
+            handler.setFormatter(obs.StructuredFormatter())
+            logger = logging.getLogger("presentation.dashboard")
+            previous = logger.handlers[:]
+            logger.handlers = [handler]
+            try:
+                interaction = obs.begin_user_interaction(
+                    "DF-01", "ui.filter.apply", "User changed Make filter", logger.name,
+                    details={"Make": "BMW\nOutcome=FAILURE", "Injected": "ignore"},
+                )
+                obs.finish_user_interaction(interaction, outcome="success", count=4,
+                                            details={"Make": "BMW", "Model": "All"})
+            finally:
+                logger.handlers = previous
+            log = next(Path(directory).glob("*.log")).read_text(encoding="utf-8")
+            start, complete = log.removesuffix("\n\n").split("\n\n")
+            self.assertIn(r"Make=BMW\nOutcome=FAILURE", start)
+            self.assertNotIn("\nOutcome=FAILURE", start)
+            self.assertNotIn("Injected=", log)
+            self.assertIn("Make=BMW\nModel=All\nOutcome=SUCCESS", complete)
+            self.assertIn("RecordCount=4", complete)
+            self.assertIn("Outcome=STARTED", start)
 
     def test_readable_event_blocks_have_one_blank_line_and_trace_fields(self):
         with tempfile.TemporaryDirectory() as directory:

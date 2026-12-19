@@ -56,6 +56,15 @@ COMPONENT_LABELS = {
     "observability": "Observability",
 }
 
+# Only named, user-facing context fields can appear in an interaction block.
+# Technical component events retain their previous format.
+USER_DETAIL_FIELDS = (
+    "Filter", "SelectedValue", "PreviousMake", "PreviousModel", "PreviousStockAge",
+    "Make", "Model", "StockAge", "Vehicle", "VIN",
+    "CurrentAction", "PreviousAction", "NewAction", "DraftAction",
+)
+
+
 OPERATION_LABELS = {
     "inventory.request": "Request inventory",
     "inventory.process": "Process inventory",
@@ -91,6 +100,12 @@ def record_fields(record: logging.LogRecord) -> dict:
                   "error_type"):
         if hasattr(record, field):
             payload[field] = getattr(record, field)
+    details = getattr(record, "user_details", None)
+    if details:
+        payload["user_details"] = {
+            key: details[key] for key in USER_DETAIL_FIELDS
+            if key in details and details[key] is not None
+        }
     return payload
 
 
@@ -126,9 +141,13 @@ class StructuredFormatter(logging.Formatter):
             f"Operation={operation}",
             f"Event={fields['event']}",
             f"Message={message}",
+        ]
+        for key, value in fields.get("user_details", {}).items():
+            parts.append(f"{key}={_single_line(value)}")
+        parts.extend((
             f"Outcome={outcome.upper() if outcome else '-'}",
             f"CID={correlation}",
-        ]
+        ))
         # Retain CID and depth in each block; an interleaved trace can
         # always be identified without relying on the previous event.
         for key, label, suffix in (
@@ -150,17 +169,24 @@ class UserInteraction:
     message: str
     component: str
     started: float
+    details: tuple[tuple[str, str], ...] = ()
 
 
 def _interaction_event(
     interaction: UserInteraction, event: str, outcome: str,
     message: str, count: int | None = None,
+    details: dict[str, str] | None = None,
 ) -> None:
     token = _CONTEXT.set(OperationContext(
         interaction.correlation_id, interaction.flow, interaction.operation, 0
     ))
     try:
         extra = {"event": event, "outcome": outcome}
+        user_details = dict(interaction.details)
+        if details is not None:
+            user_details.update(details)
+        if user_details:
+            extra["user_details"] = user_details
         if event == "user.completed":
             extra["duration_ms"] = round((perf_counter() - interaction.started) * 1000, 3)
             if count is not None:
@@ -173,18 +199,23 @@ def _interaction_event(
 
 
 def begin_user_interaction(flow: str, operation: str, message: str,
-                           component: str) -> UserInteraction:
+                           component: str, *,
+                           details: dict[str, str] | None = None) -> UserInteraction:
     interaction = UserInteraction(uuid4().hex, flow, operation, message,
-                                  component, perf_counter())
+                                  component, perf_counter(),
+                                  tuple((details or {}).items()))
     _interaction_event(interaction, "user.started", "started", message)
     return interaction
 
 
 def finish_user_interaction(interaction: UserInteraction | None,
-                            outcome: str = "success", count: int | None = None) -> None:
+                            outcome: str = "success", count: int | None = None, *,
+                            message: str | None = None,
+                            details: dict[str, str] | None = None) -> None:
     if interaction is not None:
         _interaction_event(interaction, "user.completed", outcome,
-                           interaction.message, count)
+                           message if message is not None else interaction.message,
+                           count, details)
 
 
 @contextmanager

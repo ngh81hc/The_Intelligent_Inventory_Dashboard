@@ -21,8 +21,8 @@
     },
     {
         "vin": "TEST0000000000003",
-        "proposed_action": "Promote vehicle",
-        "updated_at": "2026-12-19T11:43:29+00:00"
+        "proposed_action": "",
+        "updated_at": "2026-12-19T13:28:26+00:00"
     },
     {
         "vin": "TEST0000000000010",

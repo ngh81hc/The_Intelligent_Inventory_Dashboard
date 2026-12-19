@@ -128,8 +128,61 @@ editing an action, selecting an action, saving and cancelling are logged as
 not recorded as a user click. DF-01 and DF-02.2 propagate the associated UI
 correlation ID; independent DF-02.1 retrieval has its own ID.
 This is functional interaction logging, not a raw mouse/scroll capture or
-an authenticated user audit trail. Action-related UI events can include a
-masked VIN suffix; complete vehicle records and action text are not logged.
+an authenticated user audit trail.
+
+### User activity details
+
+The UI callbacks capture what the dealer actually selected, not just which
+component executed. Applicable details are displayed as separate fields
+after `Message` and before `Outcome`; technical operation blocks retain
+their original format.
+
+| UI interaction | Logged details |
+| --- | --- |
+| Open dashboard | Make, Model, StockAge and resulting RecordCount. |
+| Change filter | Filter (name of changed control), SelectedValue, Make, Model, StockAge and resulting RecordCount. |
+| Clear Filters | PreviousMake, PreviousModel, PreviousStockAge, reset Make/Model/StockAge and resulting RecordCount. |
+| Edit / Propose | Vehicle, VIN (masked suffix) and CurrentAction (saved value). |
+| Select action | Vehicle, masked VIN, PreviousAction and NewAction (draft values, not persisted). |
+| Save | Vehicle, masked VIN, PreviousAction (saved value) and NewAction (attempted value at start/failure, confirmed persisted value on success). |
+| Cancel | Vehicle, masked VIN, CurrentAction (unchanged saved value) and DraftAction (discarded selection). |
+
+For example, a successful filter request can be recorded as:
+
+```text
+[2026-12-19 13:30:01.162Z] [INFO] [DF-01] [Dashboard UI]
+Operation=ui.filter.apply
+Event=user.completed
+Message=User applied inventory filters
+Filter=Make
+SelectedValue=BMW
+Make=BMW
+Model=All
+StockAge=All
+Outcome=SUCCESS
+CID=69c68517ed5c4583ab61ec9de9d4cf06
+Depth=0
+Duration=4.820ms
+RecordCount=4
+```
+
+Filter completion reports the effective criteria after automatic model
+resets, rather than the possibly stale initial widget snapshot. The
+result count is recorded only after the inventory request completes;
+`SKIPPED` retains the superseded request and does not claim it was applied.
+
+`Not yet` represents an absent or blank saved action, `No selection`
+represents an unselected draft, and `None (No action)` is the explicit
+blank choice in the editor. A blank choice successfully persisted is logged
+as `NewAction=Not yet`. Selecting or cancelling an action does not save it.
+A completed Save reports `SUCCESS` only after confirmed persistence;
+failure retains the attempted choice and reports `FAILURE`. These events
+log the known dropdown action labels only. Unknown legacy action text is
+represented by `[Custom action omitted]`; complete vehicle records and
+full VINs are not included in the added UI context. The six-character VIN
+suffix distinguishes mock stock units; it is not necessarily unique in a
+production dataset. UI detail values are escaped to remain single-line.
+
 
 ### Metrics and tracing
 
@@ -169,9 +222,10 @@ by a clear omission marker while retaining the event's structured fields.
 If the resulting event cannot fit, a logging error is reported without
 writing an oversized file. Console logging remains independent.
 
-This limit provides headroom above the estimated demo usage (approximately
-0.4 MB per normal day and about 0.8 MB under a doubled workload), while
-keeping individual files easy to open and inspect. No total-directory quota
+This limit was chosen to provide headroom for the local demo while
+keeping individual files easy to open and inspect. Detailed user activity
+fields increase the size of UI events; additional files are created
+automatically if usage exceeds the limit. No total-directory quota
 is imposed. Legacy dashboard log filename formats remain eligible for the
 same retention policy but are not appended to. Unrelated files, data JSON,
 directories and symbolic links are not deletion targets. Cleanup runs only

@@ -171,26 +171,44 @@ def render_sidebar() -> None:
 # Inventory Filters
 # --------------------------------------------------
 
-def queue_inventory_interaction(operation: str, message: str) -> None:
-    """Keep the callback's trace ID for the next inventory rerun."""
+def filter_log_details() -> dict[str, str]:
+    """Capture the visible filter selections without reading the repository."""
+    return {
+        "Make": st.session_state.get("filter_make", ALL),
+        "Model": st.session_state.get("filter_model", ALL),
+        "StockAge": st.session_state.get("filter_age", ALL),
+    }
+
+
+def queue_inventory_interaction(operation: str, message: str,
+                                details: dict[str, str]) -> None:
+    """Keep the callback's trace ID and requested selection for the next rerun."""
     previous = st.session_state.pop("pending_inventory_interaction", None)
-    finish_user_interaction(previous, outcome="skipped")
+    finish_user_interaction(previous, outcome="skipped",
+                            message="User filter request superseded before processing")
     st.session_state["pending_inventory_interaction"] = begin_user_interaction(
-        "DF-01", operation, message, __name__
+        "DF-01", operation, message, __name__, details=details
     )
 
 
 def filter_changed(key: str, label: str) -> None:
     queue_inventory_interaction(
-        "ui.filter.apply", f"Apply filter: {label}={st.session_state[key]}"
+        "ui.filter.apply", f"User changed {label} filter",
+        {"Filter": label, "SelectedValue": st.session_state[key],
+         **filter_log_details()},
     )
 
 
 def clear_inventory_filters() -> None:
     """Reset all three filter widgets before Streamlit reruns the page."""
-    queue_inventory_interaction("ui.filter.clear", "Clear filters")
+    previous = filter_log_details()
     for key in ("filter_make", "filter_model", "filter_age"):
         st.session_state[key] = ALL
+    queue_inventory_interaction(
+        "ui.filter.clear", "User clicked Clear Filters",
+        {"PreviousMake": previous["Make"], "PreviousModel": previous["Model"],
+         "PreviousStockAge": previous["StockAge"], **filter_log_details()},
+    )
 
 
 def render_filters(vehicles: list[dict]) -> tuple:
@@ -270,51 +288,94 @@ def refresh_action_controls() -> None:
     st.rerun(scope=st.session_state["action_fragment_keys"])
 
 
-def start_action_edit(vin: str) -> None:
+def action_log_value(value: str | None, *, draft: bool = False) -> str:
+    """Distinguish an unselected draft from a deliberately blank saved action.
+
+    Only the known dropdown choices are logged; arbitrary legacy free text is
+    not exposed in a local diagnostic file.
+    """
+    if value is None:
+        return "No selection" if draft else "Not yet"
+    if value == "":
+        return "Not yet"
+    if value in ACTION_OPTIONS:
+        return value
+    return "[Custom action omitted]"
+
+
+def action_log_details(vin: str, vehicle_label: str) -> dict[str, str]:
+    return {
+        "Vehicle": vehicle_label,
+        "VIN": "******" + vin[-6:] if len(vin) > 6 else "******",
+    }
+
+
+def current_action_value(vin: str) -> str | None:
+    return st.session_state["action_map"].get(vin, {}).get("proposed_action")
+
+
+def start_action_edit(vin: str, vehicle_label: str) -> None:
     """Open one action editor and lock the other eligible vehicle controls."""
     if st.session_state.get("editing_vin") is not None:
         return
 
-    existing = st.session_state["action_map"].get(vin, {})
-    verb = "Edit" if existing.get("proposed_action") else "Propose"
+    existing = current_action_value(vin)
+    verb = "Edit" if existing else "Propose"
     interaction = begin_user_interaction(
-        "UI", f"ui.action.{verb.lower()}", f"Click {verb} (VIN ending {vin[-6:]})", __name__
+        "UI", f"ui.action.{verb.lower()}", f"User clicked {verb}", __name__,
+        details={**action_log_details(vin, vehicle_label),
+                 "CurrentAction": action_log_value(existing)},
     )
-    st.session_state[f"draft_action_{vin}"] = existing.get("proposed_action") or None
+    st.session_state[f"draft_action_{vin}"] = existing or None
+    # The callback runs after Streamlit changes the widget value, so retain
+    # the previous selection separately for accurate before/after logging.
+    st.session_state["action_log_previous_selection"] = existing or None
     st.session_state["editing_vin"] = vin
     st.session_state.pop("action_error", None)
     finish_user_interaction(interaction)
     refresh_action_controls()
 
 
-def cancel_action_edit(vin: str) -> None:
+def cancel_action_edit(vin: str, vehicle_label: str) -> None:
     """Discard the draft without modifying the persisted action."""
     if st.session_state.get("editing_vin") != vin:
         return
 
     interaction = begin_user_interaction(
-        "UI", "ui.action.cancel", f"Click Cancel (VIN ending {vin[-6:]})", __name__
+        "UI", "ui.action.cancel", "User clicked Cancel", __name__,
+        details={**action_log_details(vin, vehicle_label),
+                 "CurrentAction": action_log_value(current_action_value(vin)),
+                 "DraftAction": action_log_value(
+                     st.session_state.get(f"draft_action_{vin}"), draft=True)},
     )
     st.session_state["editing_vin"] = None
     st.session_state.pop("action_error", None)
-    finish_user_interaction(interaction)
+    st.session_state.pop("action_log_previous_selection", None)
+    finish_user_interaction(
+        interaction, message="User cancelled editing; saved action unchanged"
+    )
     refresh_action_controls()
 
 
-def action_selection_changed(vin: str) -> None:
+def action_selection_changed(vin: str, vehicle_label: str) -> None:
     selection = st.session_state.get(f"draft_action_{vin}")
+    previous = st.session_state.get("action_log_previous_selection")
     label = (
-        "Clear selection" if selection is None else
-        "Select blank action" if selection == BLANK_ACTION_OPTION else
-        "Select proposed action"
+        "User cleared action selection" if selection is None else
+        "User selected blank action" if selection == BLANK_ACTION_OPTION else
+        "User selected proposed action"
     )
     interaction = begin_user_interaction(
-        "UI", "ui.action.select", f"{label} (VIN ending {vin[-6:]})", __name__
+        "UI", "ui.action.select", label, __name__,
+        details={**action_log_details(vin, vehicle_label),
+                 "PreviousAction": action_log_value(previous, draft=True),
+                 "NewAction": action_log_value(selection, draft=True)},
     )
+    st.session_state["action_log_previous_selection"] = selection
     finish_user_interaction(interaction)
 
 
-def persist_action_edit(vin: str) -> None:
+def persist_action_edit(vin: str, vehicle_label: str) -> None:
     """Save the active draft once and update the Action UI state."""
     if st.session_state.get("editing_vin") != vin:
         return
@@ -322,17 +383,26 @@ def persist_action_edit(vin: str) -> None:
     selected_action = st.session_state.get(f"draft_action_{vin}")
     proposed_action = "" if selected_action == BLANK_ACTION_OPTION else selected_action
     interaction = begin_user_interaction(
-        "DF-02.2", "ui.action.save", f"Click Save (VIN ending {vin[-6:]})", __name__
+        "DF-02.2", "ui.action.save", "User clicked Save", __name__,
+        details={**action_log_details(vin, vehicle_label),
+                 "PreviousAction": action_log_value(current_action_value(vin)),
+                 "NewAction": action_log_value(proposed_action, draft=True)},
     )
     try:
         with interaction_scope(interaction):
             result = request_action_save(vin, proposed_action)
     except Exception:
-        finish_user_interaction(interaction, outcome="failure", count=0)
+        finish_user_interaction(
+            interaction, outcome="failure", count=0,
+            message="User action save failed; no successful save confirmed",
+        )
         raise
 
     if not result["success"]:
-        finish_user_interaction(interaction, outcome="failure", count=0)
+        finish_user_interaction(
+            interaction, outcome="failure", count=0,
+            message="User action save failed; no successful save confirmed",
+        )
         st.session_state["action_error"] = result["message"]
         # Leave the draft open; its own fragment reruns automatically.
         return
@@ -340,8 +410,12 @@ def persist_action_edit(vin: str) -> None:
     st.session_state["action_map"][vin] = result["record"]
     st.session_state["editing_vin"] = None
     st.session_state.pop("action_error", None)
+    st.session_state.pop("action_log_previous_selection", None)
     st.session_state["action_feedback"] = (vin, result["message"])
-    finish_user_interaction(interaction, count=1)
+    finish_user_interaction(
+        interaction, count=1, message="User successfully saved proposed action",
+        details={"NewAction": action_log_value(result["record"]["proposed_action"])},
+    )
     refresh_action_controls()
 
 
@@ -351,6 +425,7 @@ def render_action_controls(
 ) -> None:
     """Render this vehicle's action section independently of inventory."""
     vin = vehicle["vin"]
+    vehicle_label = f'{vehicle["make"]} {vehicle["model"]}'
     current_action = st.session_state["action_map"].get(vin)
     existing_action = (
         current_action.get("proposed_action")
@@ -379,7 +454,7 @@ def render_action_controls(
             placeholder="Select an action",
             label_visibility="collapsed",
             on_change=action_selection_changed,
-            args=(vin,),
+            args=(vin, vehicle_label),
         )
 
         save_col, cancel_col = st.columns(2)
@@ -391,7 +466,7 @@ def render_action_controls(
                 width="stretch",
                 disabled=selected_action is None,
                 on_click=persist_action_edit,
-                args=(vin,)
+                args=(vin, vehicle_label)
             )
         with cancel_col:
             st.button(
@@ -399,7 +474,7 @@ def render_action_controls(
                 key=f"cancel_{vin}",
                 width="stretch",
                 on_click=cancel_action_edit,
-                args=(vin,)
+                args=(vin, vehicle_label)
             )
 
         # Keep the failure notification outside the fixed-height card,
@@ -419,7 +494,7 @@ def render_action_controls(
                 key=f"edit_{vin}",
                 disabled=not can_edit or editing_vin is not None,
                 on_click=start_action_edit,
-                args=(vin,),
+                args=(vin, vehicle_label),
                 width=74,
             )
 
@@ -529,7 +604,8 @@ def render_inventory_workspace() -> None:
         st.session_state["dashboard_opened"] = True
         if interaction is None:
             interaction = begin_user_interaction(
-                "DF-01", "ui.dashboard.open", "Open dashboard", __name__
+                "DF-01", "ui.dashboard.open", "User opened dashboard", __name__,
+                details=filter_log_details()
             )
     with interaction_scope(interaction):
         reference_date = date.today()
@@ -540,7 +616,8 @@ def render_inventory_workspace() -> None:
         except (OSError, ValueError, KeyError, TypeError):
             render_dashboard_banner([])
             st.error("Unable to retrieve inventory data.")
-            finish_user_interaction(interaction, outcome="failure", count=0)
+            finish_user_interaction(interaction, outcome="failure", count=0,
+                                    message="Inventory request failed")
             return
 
         render_dashboard_banner(all_vehicles)
@@ -579,10 +656,24 @@ def render_inventory_workspace() -> None:
 
         except (OSError, ValueError, KeyError, TypeError):
             st.error("Unable to retrieve inventory data.")
-            finish_user_interaction(interaction, outcome="failure", count=0)
+            finish_user_interaction(interaction, outcome="failure", count=0,
+                                    message="Inventory request failed")
             return
 
-    finish_user_interaction(interaction, count=len(vehicles))
+    # The actual post-render criteria may differ from the requested snapshot,
+    # e.g. an incompatible model is automatically reset when the make changes.
+    completion_message = {
+        "ui.filter.apply": "User applied inventory filters",
+        "ui.filter.clear": "User cleared all inventory filters",
+        "ui.dashboard.open": "User opened dashboard",
+    }
+    if interaction is not None:
+        finish_user_interaction(
+            interaction, count=len(vehicles),
+            message=completion_message.get(interaction.operation),
+            details={"Make": selected_make, "Model": selected_model,
+                     "StockAge": selected_age},
+        )
 
     # Cancel editing if the selected vehicle is no
     # longer visible or eligible.
@@ -595,6 +686,7 @@ def render_inventory_workspace() -> None:
     if st.session_state["editing_vin"] not in editable_vins:
         st.session_state["editing_vin"] = None
         st.session_state.pop("action_error", None)
+        st.session_state.pop("action_log_previous_selection", None)
 
     # Retrieve proposed actions through Business Logic.
     action_available = True
@@ -616,6 +708,7 @@ def render_inventory_workspace() -> None:
         action_available = False
         st.session_state["editing_vin"] = None
         st.session_state.pop("action_error", None)
+        st.session_state.pop("action_log_previous_selection", None)
 
         st.warning(
             "Proposed actions could not be retrieved. "
