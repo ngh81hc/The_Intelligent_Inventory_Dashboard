@@ -1,5 +1,6 @@
 """UI tests for interaction logging and correlation context."""
 
+import pytest
 from datetime import date
 from functools import partial
 from streamlit.testing.v1 import AppTest
@@ -14,6 +15,12 @@ from tests.test_suite._observability_helpers import OperationTracingCase
 
 
 class TestOperationTracing(OperationTracingCase):
+    @pytest.mark.test_case(
+        id='UI-016',
+        requirements=('RQ-2-1', 'RQ-2-11', 'RQ-3-5', 'RQ-5-4', 'RQ-5-6'),
+        objective='corrupt image warning tracks displayed inventory request',
+        acceptance_criteria='Image rendering warnings use the displayed DF-01 request CID, including filter/rerun events; show fallback notices, keep save/retrieval CIDs independent and clear warnings when repaired.',
+    )
     def test_corrupt_image_warning_tracks_displayed_inventory_request(self):
         """Exercise the real Streamlit image decoder and preserve flow isolation."""
         app_path = Path(__file__).resolve().parents[3] / "app.py"
@@ -108,6 +115,12 @@ class TestOperationTracing(OperationTracingCase):
                                      for e in self.capture.entries))
                 self.assertFalse(any(info.value == "Image unavailable" for info in app.info))
 
+    @pytest.mark.test_case(
+        id='UI-017',
+        requirements=('RQ-5-2', 'RQ-5-3', 'RQ-5-4', 'RQ-5-6'),
+        objective='user interactions and system operations share correlation id',
+        acceptance_criteria='Open, filters, clear, edit, select, cancel, propose and save log the expected values, outcomes, masked VIN and start/completion CIDs, with successful persistence.',
+    )
     def test_user_interactions_and_system_operations_share_correlation_id(self):
         app_path = Path(__file__).resolve().parents[3] / "app.py"
         camry, bmw = "TEST0000000000001", "TEST0000000000005"
@@ -196,6 +209,12 @@ class TestOperationTracing(OperationTracingCase):
         self.assertEqual(save["record_count"], 1)
         self.assertNotIn(camry, str(save["user_details"]))
 
+    @pytest.mark.test_case(
+        id='UI-018',
+        requirements=('RQ-2-1', 'RQ-3-3', 'RQ-5-2', 'RQ-5-3', 'RQ-5-6'),
+        objective='failed ui save logs failure and retains draft',
+        acceptance_criteria='A failed save logs ERROR/FAILURE with zero affected records and correct old/attempted actions; the draft remains selected without an application exception.',
+    )
     def test_failed_ui_save_logs_failure_and_retains_draft(self):
         app_path = Path(__file__).resolve().parents[3] / "app.py"
         vin = "TEST0000000000001"
@@ -222,6 +241,12 @@ class TestOperationTracing(OperationTracingCase):
         self.assertEqual(completed["user_details"]["NewAction"], "Reduce price")
         self.assertIn("no successful save confirmed", completed["message"])
 
+    @pytest.mark.test_case(
+        id='UI-019',
+        requirements=('RQ-5-2', 'RQ-5-4'),
+        objective='filter log records actual model reset',
+        acceptance_criteria='The Make/Model logs record the previous model and reset to All with a shared CID when the make changes.',
+    )
     def test_filter_log_records_actual_model_reset(self):
         app_path = Path(__file__).resolve().parents[3] / "app.py"
         with patch.object(obs, "configure_logging"), \
@@ -242,6 +267,12 @@ class TestOperationTracing(OperationTracingCase):
         self.assertEqual(records[1]["outcome"], "success")
         self.assertEqual(records[0]["correlation_id"], records[1]["correlation_id"])
 
+    @pytest.mark.test_case(
+        id='UI-020',
+        requirements=('RQ-3-3', 'RQ-5-2', 'RQ-5-6'),
+        objective='repeated draft selection and blank save are logged accurately',
+        acceptance_criteria='Log both consecutive selections and the confirmed transition to Not yet; persist an empty action and display Propose.',
+    )
     def test_repeated_draft_selection_and_blank_save_are_logged_accurately(self):
         app_path = Path(__file__).resolve().parents[3] / "app.py"
         vin = "TEST0000000000005"

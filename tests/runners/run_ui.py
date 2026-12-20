@@ -1,33 +1,17 @@
+"""Select and run the complete UI test level."""
 from pathlib import Path
 import sys
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tests.utils._test_reporting import TestCaseSpec, execute_suite
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CASES = [
-    TestCaseSpec('UI-001', 'tests/test_suite/ui/test_dashboard_actions.py::TestDashboardActions::test_action_interactions_do_not_reload_inventory_or_images', 'action interactions do not reload inventory or images', 'Edit, Cancel, Save and Propose behave correctly; save only on submission, update action state and avoid repeated inventory, image and action retrieval until a filter changes.'),
-    TestCaseSpec('UI-002', 'tests/test_suite/ui/test_dashboard_actions.py::TestDashboardActions::test_same_model_actions_are_independent_by_vin', 'same model actions are independent by vin', 'Two same-model vehicles show their own Edit/Propose controls and persist independent proposed actions by VIN.'),
-    TestCaseSpec('UI-003', 'tests/test_suite/ui/test_dashboard_actions.py::TestDashboardActions::test_same_model_can_have_different_action_eligibility', 'same model can have different action eligibility', 'Same-model aging and non-aging vehicles have different action availability; an aging filter displays only the eligible vehicle.'),
-    TestCaseSpec('UI-004', 'tests/test_suite/ui/test_dashboard_actions.py::TestDashboardActions::test_blank_action_changes_edit_to_propose_and_persists', 'blank action changes edit to propose and persists', 'Cancel preserves the existing value; saving an explicit blank produces Not yet/Propose and persists across reruns; a new action restores Edit.'),
-    TestCaseSpec('UI-005', 'tests/test_suite/ui/test_dashboard_actions.py::TestDashboardActions::test_action_display_for_non_aging_and_missing_actions', 'action display for non aging and missing actions', 'Non-aging vehicles have no action button and display No action required; aging vehicles without an action show highlighted Not yet and Propose.'),
-    TestCaseSpec('UI-006', 'tests/test_suite/ui/test_dashboard_actions.py::TestDashboardActions::test_save_error_keeps_draft_and_does_not_persist', 'save error keeps draft and does not persist', 'A failed save displays the error toast, preserves the draft and stored action, and allows another editor to be opened after cancellation.'),
-    TestCaseSpec('UI-007', 'tests/test_suite/ui/test_dashboard_actions.py::TestDashboardActions::test_filtering_cancels_hidden_editor', 'filtering cancels hidden editor', 'Filtering away the edited vehicle closes its editor, re-enables the eligible action control and does not change the stored action.'),
-    TestCaseSpec('UI-008', 'tests/test_suite/ui/test_dashboard_kpis.py::TestDashboardKPIs::test_overall_kpis_stay_constant_when_vehicle_filters_change', 'overall kpis stay constant when vehicle filters change', 'Overall metrics remain unchanged across make/model/age and no-match filters; the initial inventory loads once and filtered record counts match.'),
-    TestCaseSpec('UI-009', 'tests/test_suite/ui/test_dashboard_kpis.py::TestDashboardKPIs::test_empty_inventory_shows_zero_kpis', 'empty inventory shows zero kpis', 'All counts are zero, aging rate is 0.0% and the empty-inventory message is displayed.'),
-    TestCaseSpec('UI-010', 'tests/test_suite/ui/test_dashboard_kpis.py::TestDashboardKPIs::test_retrieval_failure_does_not_show_misleading_zero_kpis', 'retrieval failure does not show misleading zero kpis', 'Display the retrieval error, render no KPI metrics and avoid an unhandled application exception.'),
-    TestCaseSpec('UI-011', 'tests/test_suite/ui/test_dashboard_layout.py::TestDashboardLayout::test_kpis_and_filters_are_outside_vehicle_scroll_container', 'kpis and filters are outside vehicle scroll container', 'The native inventory container has positive fixed height and 40 images, KPI panel has four metrics, and three filters plus Clear Filters are outside the vehicle list.'),
-    TestCaseSpec('UI-012', 'tests/test_suite/ui/test_dashboard_layout.py::TestDashboardLayout::test_clear_filters_restores_all_vehicles_and_reset_widgets', 'clear filters restores all vehicles and reset widgets', 'Clear Filters resets all three widgets to All, restores all 40 images and preserves overall KPI values without exceptions.'),
-    TestCaseSpec('UI-013', 'tests/test_suite/ui/test_dashboard_layout.py::TestDashboardLayout::test_desktop_vehicle_list_has_positive_height_floor', 'desktop vehicle list has positive height floor', 'The desktop stylesheet has a 260px minimum height and a positive clamp expression; no zero-height rule is present.'),
-    TestCaseSpec('UI-014', 'tests/test_suite/ui/test_dashboard_layout.py::TestDashboardLayout::test_sidebar_links_target_existing_sections', 'sidebar links target existing sections', 'Overview and Inventory links match existing section IDs; Statistics and Settings are disabled; redundant Vehicle Inventory title is absent.'),
-    TestCaseSpec('UI-015', 'tests/test_suite/ui/test_dashboard_layout.py::TestDashboardLayout::test_banner_uses_all_unique_makes_and_is_independent_of_filters', 'banner uses all unique makes and is independent of filters', 'The banner contains one logo per expected make in the expected order and retains the same make list after filtering.'),
-    TestCaseSpec('UI-016', 'tests/test_suite/ui/test_dashboard_observability.py::TestOperationTracing::test_corrupt_image_warning_tracks_displayed_inventory_request', 'corrupt image warning tracks displayed inventory request', 'Image rendering warnings use the displayed DF-01 request CID, including filter/rerun events; show fallback notices, keep save/retrieval CIDs independent and clear warnings when repaired.'),
-    TestCaseSpec('UI-017', 'tests/test_suite/ui/test_dashboard_observability.py::TestOperationTracing::test_user_interactions_and_system_operations_share_correlation_id', 'user interactions and system operations share correlation id', 'Open, filters, clear, edit, select, cancel, propose and save log the expected values, outcomes, masked VIN and start/completion CIDs, with successful persistence.'),
-    TestCaseSpec('UI-018', 'tests/test_suite/ui/test_dashboard_observability.py::TestOperationTracing::test_failed_ui_save_logs_failure_and_retains_draft', 'failed ui save logs failure and retains draft', 'A failed save logs ERROR/FAILURE with zero affected records and correct old/attempted actions; the draft remains selected without an application exception.'),
-    TestCaseSpec('UI-019', 'tests/test_suite/ui/test_dashboard_observability.py::TestOperationTracing::test_filter_log_records_actual_model_reset', 'filter log records actual model reset', 'The Make/Model logs record the previous model and reset to All with a shared CID when the make changes.'),
-    TestCaseSpec('UI-020', 'tests/test_suite/ui/test_dashboard_observability.py::TestOperationTracing::test_repeated_draft_selection_and_blank_save_are_logged_accurately', 'repeated draft selection and blank save are logged accurately', 'Log both consecutive selections and the confirmed transition to Not yet; persist an empty action and display Propose.'),
-    TestCaseSpec('UI-021', 'tests/test_suite/ui/test_dashboard_vehicle_images.py::TestDashboardVehicleImages::test_all_images_and_make_filter', 'all images and make filter', 'The dashboard renders 40 images initially and four after the selected make filter, with the correct result count and no exceptions.'),
-    TestCaseSpec('UI-022', 'tests/test_suite/ui/test_dashboard_vehicle_images.py::TestDashboardVehicleImages::test_missing_or_unreadable_images_are_nonfatal', 'missing or unreadable images are nonfatal', 'The dashboard displays 37 available images and three fallback notices for 40 stock units; inventory KPI stays 40 and no exception occurs.'),
-]
+from tests.utils._test_execution import run_level
+
+TEST_PATH = "tests/test_suite/ui"
+
+
+def main() -> int:
+    return run_level("UI", TEST_PATH)
+
+
 if __name__ == "__main__":
-    raise SystemExit(execute_suite(PROJECT_ROOT, CASES, 'ui', 'UI', 'UI Test', 'UI Test Summary Report', selectors=["tests/test_suite/ui"]))
+    raise SystemExit(main())

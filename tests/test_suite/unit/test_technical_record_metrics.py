@@ -5,23 +5,26 @@ import pytest
 import observability as obs
 
 
+@pytest.mark.test_case(
+    id='UT-172',
+    requirements=(),
+    objective='record scope outside observed operation does not leak',
+    acceptance_criteria='A ValueError raised in a record scope outside an observed operation propagates to the caller; leave no record-failure context.',
+)
 def test_record_scope_outside_observed_operation_does_not_leak():
-    # Acceptance Criteria:
-    #   A ValueError raised in a record scope outside an observed operation propagates to the caller; leave
-    #   no record-failure context.
     with pytest.raises(ValueError):
         with obs.record_scope():
             raise ValueError("bad record")
     assert obs._RECORD_FAILURE.get() is None
 
 
+@pytest.mark.test_case(
+    id='UT-173',
+    requirements=('RQ-5-2', 'RQ-5-3', 'RQ-5-6'),
+    objective='technical completed fields are formatted only on completion',
+    acceptance_criteria='For successful processing of two records, the formatted completion contains SuccessCount=2 and FailureCount=0. For a ValueError in an identified record scope, propagate the exception and format completion with SuccessCount=0 and FailureCount=1. Neither counter appears in STARTED blocks; restore the record-failure context.',
+)
 def test_technical_completed_fields_are_formatted_only_on_completion():
-    # Acceptance Criteria:
-    #   For successful processing of two records, the formatted completion contains SuccessCount=2 and
-    #   FailureCount=0.
-    #   For a ValueError in an identified record scope, propagate the exception and format completion with
-    #   SuccessCount=0 and FailureCount=1.
-    #   Neither counter appears in STARTED blocks; restore the record-failure context.
     logger = logging.getLogger("presentation.dashboard")
     @obs.observe("DF-01", "test.records")
     def run(fail):

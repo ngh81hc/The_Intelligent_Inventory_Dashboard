@@ -1,4 +1,5 @@
 """Streamlit smoke tests for the image-reference enhancement."""
+import pytest
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -15,6 +16,12 @@ APP_PATH = Path(__file__).resolve().parents[3] / "app.py"
 @unittest.skipIf(AppTest is None, "Streamlit is required for UI smoke tests")
 class TestDashboardVehicleImages(unittest.TestCase):
 
+    @pytest.mark.test_case(
+        id='UI-021',
+        requirements=('RQ-1-1', 'RQ-2-1', 'RQ-2-11', 'RQ-3-1', 'RQ-3-5'),
+        objective='all images and make filter',
+        acceptance_criteria='The dashboard renders 40 images initially and four after the selected make filter, with the correct result count and no exceptions.',
+    )
     def test_all_images_and_make_filter(self):
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
         self.assertFalse(app.exception)
@@ -27,6 +34,12 @@ class TestDashboardVehicleImages(unittest.TestCase):
             "4 vehicle(s) found" in caption.value for caption in app.caption
         ))
 
+    @pytest.mark.test_case(
+        id='UI-022',
+        requirements=('RQ-2-1', 'RQ-2-11', 'RQ-3-5'),
+        objective='missing or unreadable images are nonfatal',
+        acceptance_criteria='The dashboard displays 37 available images and three fallback notices for 40 stock units; inventory KPI stays 40 and no exception occurs.',
+    )
     def test_missing_or_unreadable_images_are_nonfatal(self):
         from data_layer.repositories import inventory_repository
         from presentation import dashboard

@@ -278,7 +278,17 @@ returns a nonzero exit code when execution or reporting fails.
 All Tests runs UT, CT, CIT, UI and ST in sequence, continuing after a failed
 level, and writes `tests/test_report/All_Test_Summary_report.html`.
 The overview links to the individual reports and does not double-count
-Core Regression. Run option 7 separately when needed.
+Core Regression. Run option 7 separately when needed. Test metadata (stable Test ID,
+Requirement IDs, Test Objective and Acceptance Criteria) lives beside the corresponding
+test function or parameter row in `tests/test_suite/` using
+`pytest.mark.test_case`. Dedicated runners select whole test levels;
+`run_regression.py` lists canonical Test IDs only and reports those same
+IDs. Collection rejects missing or duplicate metadata and incorrectly formatted
+or duplicate RQ IDs in each test. An explicit empty `requirements=()` is valid
+for a technical/structural test with no applicable requirement. Detailed test
+reports display the RQ IDs directly from test metadata, or N/A if no RQ applies.
+Select RQ IDs against the System Design when authoring tests.
+See `tests/TEST_STRATEGY.md` for the maintenance conventions.
 
 Dedicated runners automatically isolate test logs. For temporary direct pytest
 execution of a test level without a dedicated runner, explicitly isolate logs

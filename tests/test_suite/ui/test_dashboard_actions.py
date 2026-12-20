@@ -1,4 +1,5 @@
 """Regression tests for isolated vehicle Action controls."""
+import pytest
 from datetime import date
 from functools import partial
 import json
@@ -54,6 +55,12 @@ class TestDashboardActions(unittest.TestCase):
     def assert_healthy(self, app):
         self.assertFalse(app.exception)
 
+    @pytest.mark.test_case(
+        id='UI-001',
+        requirements=('RQ-1-3', 'RQ-1-6', 'RQ-2-1', 'RQ-2-8', 'RQ-3-2', 'RQ-3-3', 'RQ-3-6', 'RQ-3-7', 'RQ-3-8', 'RQ-3-9'),
+        objective='action interactions do not reload inventory or images',
+        acceptance_criteria='Edit, Cancel, Save and Propose behave correctly; save only on submission, update action state and avoid repeated inventory, image and action retrieval until a filter changes.',
+    )
     def test_action_interactions_do_not_reload_inventory_or_images(self):
         with patch.object(dashboard, "get_inventory", wraps=dashboard.get_inventory) as inventory, \
              patch.object(dashboard, "render_vehicle_image", wraps=dashboard.render_vehicle_image) as images, \
@@ -114,6 +121,12 @@ class TestDashboardActions(unittest.TestCase):
             self.assertEqual(retrieval.call_count, 2)
             self.assertEqual(app.session_state["action_map"][BMW]["proposed_action"], "Reduce price")
 
+    @pytest.mark.test_case(
+        id='UI-002',
+        requirements=('RQ-1-3', 'RQ-2-1', 'RQ-2-8', 'RQ-3-8', 'RQ-3-9'),
+        objective='same model actions are independent by vin',
+        acceptance_criteria='Two same-model vehicles show their own Edit/Propose controls and persist independent proposed actions by VIN.',
+    )
     def test_same_model_actions_are_independent_by_vin(self):
         # Two BMW 320i stock units share the model but have unique VINs.
         duplicate = "TEST0000000000034"
@@ -131,6 +144,12 @@ class TestDashboardActions(unittest.TestCase):
         by_vin = {record["vin"]: record["proposed_action"] for record in self.get_records()}
         self.assertEqual(by_vin, {BMW: "Promote vehicle", duplicate: "Reduce price"})
 
+    @pytest.mark.test_case(
+        id='UI-003',
+        requirements=('RQ-1-1', 'RQ-1-6', 'RQ-2-1', 'RQ-2-12', 'RQ-3-6', 'RQ-3-8'),
+        objective='same model can have different action eligibility',
+        acceptance_criteria='Same-model aging and non-aging vehicles have different action availability; an aging filter displays only the eligible vehicle.',
+    )
     def test_same_model_can_have_different_action_eligibility(self):
         # The second Camry arrived later and is not aging at the fixed date.
         duplicate = "TEST0000000000031"
@@ -146,6 +165,12 @@ class TestDashboardActions(unittest.TestCase):
         self.assertEqual(len(app.get("image")), 1)
         self.assertFalse(app.button(key=f"edit_{CAMRY}").disabled)
 
+    @pytest.mark.test_case(
+        id='UI-004',
+        requirements=('RQ-1-3', 'RQ-2-1', 'RQ-2-8', 'RQ-3-2', 'RQ-3-3', 'RQ-3-8', 'RQ-3-9'),
+        objective='blank action changes edit to propose and persists',
+        acceptance_criteria='Cancel preserves the existing value; saving an explicit blank produces Not yet/Propose and persists across reruns; a new action restores Edit.',
+    )
     def test_blank_action_changes_edit_to_propose_and_persists(self):
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
         self.assert_healthy(app)
@@ -179,6 +204,12 @@ class TestDashboardActions(unittest.TestCase):
         self.assertEqual(self.get_records()[0]["proposed_action"], "Reduce price")
         self.assertEqual(app.button(key=f"edit_{BMW}").label, "Edit")
 
+    @pytest.mark.test_case(
+        id='UI-005',
+        requirements=('RQ-1-6', 'RQ-2-1', 'RQ-2-12', 'RQ-3-6', 'RQ-3-8'),
+        objective='action display for non aging and missing actions',
+        acceptance_criteria='Non-aging vehicles have no action button and display No action required; aging vehicles without an action show highlighted Not yet and Propose.',
+    )
     def test_action_display_for_non_aging_and_missing_actions(self):
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
         self.assert_healthy(app)
@@ -188,6 +219,12 @@ class TestDashboardActions(unittest.TestCase):
         self.assertTrue(any("Not yet" in item.proto.body and "pending-action" in item.proto.body
                             for item in app.get("html")))
 
+    @pytest.mark.test_case(
+        id='UI-006',
+        requirements=('RQ-2-1', 'RQ-3-3', 'RQ-3-9'),
+        objective='save error keeps draft and does not persist',
+        acceptance_criteria='A failed save displays the error toast, preserves the draft and stored action, and allows another editor to be opened after cancellation.',
+    )
     def test_save_error_keeps_draft_and_does_not_persist(self):
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
         app.button(key=f"edit_{BMW}").click().run()
@@ -206,6 +243,12 @@ class TestDashboardActions(unittest.TestCase):
         self.assertFalse(app.error)
         self.assertFalse(app.button(key=f"edit_{CAMRY}").disabled)
 
+    @pytest.mark.test_case(
+        id='UI-007',
+        requirements=('RQ-2-1', 'RQ-3-9'),
+        objective='filtering cancels hidden editor',
+        acceptance_criteria='Filtering away the edited vehicle closes its editor, re-enables the eligible action control and does not change the stored action.',
+    )
     def test_filtering_cancels_hidden_editor(self):
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
         app.button(key=f"edit_{BMW}").click().run()

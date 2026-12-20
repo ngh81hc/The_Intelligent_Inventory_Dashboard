@@ -1,33 +1,17 @@
+"""Select and run the complete CIT test level."""
 from pathlib import Path
 import sys
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tests.utils._test_reporting import TestCaseSpec, execute_suite
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CIT_CASES = [
-    TestCaseSpec('CIT-001', 'tests/test_suite/component_integration/test_inventory_image_processing.py::TestVehicleImageReferences::test_image_reference_survives_aging_and_filtering', 'Preserve image references through aging and filtering', 'The selected four vehicles retain valid local images, correct elapsed stock age and the greater-than-90 aging rule.'),
-    TestCaseSpec('CIT-002', 'tests/test_suite/component_integration/test_inventory_image_processing.py::TestVehicleImageReferences::test_aging_boundary_unchanged', 'Preserve the aging threshold after integration', 'The reference VINs aged 90 and 91 days retain the correct non-aging and aging classifications.'),
-    TestCaseSpec('CIT-003', 'tests/test_suite/component_integration/test_inventory_image_processing.py::TestVehicleImageReferences::test_max_age_filter_preserves_references', 'Preserve images when filtering by maximum stock age', 'Return a nonempty set of non-aging vehicles, all with image paths.'),
-    TestCaseSpec('CIT-004', 'tests/test_suite/component_integration/test_inventory_image_processing.py::TestVehicleImageReferences::test_missing_image_does_not_remove_vehicle', 'Keep inventory visible when an image is missing', 'Return the single aging vehicle even when its image path is missing.'),
-    TestCaseSpec('CIT-005', 'tests/test_suite/component_integration/test_inventory_management.py::TestInventoryManagement::test_inventory_enriches_all_records_by_vin', 'Enrich inventory records by VIN', 'All three VINs are returned, original vehicle fields remain unchanged and stock ages/statuses are 91/aging, 90/non-aging and 0/non-aging.'),
-    TestCaseSpec('CIT-006', 'tests/test_suite/component_integration/test_inventory_management.py::TestInventoryManagement::test_make_and_model_filters_individually', 'Filter inventory by make and model separately', 'Filtering Toyota returns VIN-A and VIN-B; filtering Qashqai returns VIN-C.'),
-    TestCaseSpec('CIT-007', 'tests/test_suite/component_integration/test_inventory_management.py::TestInventoryManagement::test_stock_age_filters_include_boundaries', 'Apply stock-age filter boundaries', 'Inclusive minimum and maximum filters return the exact expected VIN sets, including vehicles at the 90-day boundary.'),
-    TestCaseSpec('CIT-008', 'tests/test_suite/component_integration/test_inventory_management.py::TestInventoryManagement::test_multiple_filters_are_combined', 'Combine inventory filters', 'The combined Toyota, Corolla and maximum 90-day filters return only VIN-B.'),
-    TestCaseSpec('CIT-009', 'tests/test_suite/component_integration/test_inventory_management.py::TestInventoryManagement::test_no_match_and_empty_inventory', 'Handle empty and unmatched inventory', 'An unknown make and empty source records both return an empty list.'),
-    TestCaseSpec('CIT-010', 'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_df01_traces_inventory_repository_aging_and_ui', 'Trace the DF-01 inventory flow', '40 records are returned; UI, inventory processing, repository read and aging analysis share one CID and have correct completion outcome, duration and record-level counts (40/0 at each boundary).'),
-    TestCaseSpec('CIT-011', 'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_df02_save_and_retrieve_have_distinct_ids_and_use_temp_storage', 'Trace DF-02 save and retrieval independently', 'Save and retrieve one action using temporary storage; each flow traces its expected component operations, correct record success/failure counts and a different CID.'),
-    TestCaseSpec('CIT-012', 'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_failed_validation_is_not_reported_as_success', 'Trace failed action validation', 'The validation returns failure; DF-02.2 completes with zero successful records, FailureCount=1 and a failure outcome, and a WARNING is logged.'),
-    TestCaseSpec('CIT-013', 'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_inventory_io_failure_is_logged_and_context_is_reset', 'Trace inventory read failures', 'A missing file raises FileNotFoundError; all expected DF-01 completions record ERROR/failure, zero identified records (SuccessCount=0, FailureCount=0) and clear tracing context.'),
-    TestCaseSpec('CIT-014', 'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_missing_image_warning_shares_the_inventory_correlation_id', 'Correlate missing-image warnings', 'The vehicle remains available with no image path; the repository warning shares the successful DF-01 CID.'),
-    TestCaseSpec('CIT-015', 'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_request_and_related_log_scopes_restore_context_on_error', 'Restore tracing context after errors', 'Nested interaction, request and related logging scopes restore their context and correlation overrides after success or exceptions.'),
-    TestCaseSpec('CIT-016', 'tests/test_suite/component_integration/test_action_flow.py::test_create_update_retrieve', 'Create and update persisted actions', 'Two VINs persist independently; update replaces only the selected VIN and timestamps are UTC.'),
-    TestCaseSpec('CIT-017', 'tests/test_suite/component_integration/test_action_flow.py::test_invalid_and_blank', 'Reject invalid input and persist explicit blank', 'Invalid input leaves storage unchanged; explicit blank persists.'),
-    TestCaseSpec('CIT-018', 'tests/test_suite/component_integration/test_action_flow.py::test_failure_recovery', 'Handle malformed storage and recover', 'Save fails without overwriting malformed bytes; retrieval raises; repaired storage accepts save.'),
-    TestCaseSpec('CIT-019', 'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_filtered_and_empty_record_counts_at_each_boundary', 'Verify filtered and empty record metrics', 'Repository and aging return 40 successful records; filtered request/processing return 4 or 0 successful records, all FailureCount=0.'),
-    TestCaseSpec('CIT-020', 'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_malformed_record_aborts_batch_and_propagates_failed_count', 'Verify failed record in atomic aging batch', 'Repository reads 3 records; bad date aborts aging, processing and request with zero successful outputs and one identified failed record per boundary.'),
-    TestCaseSpec('CIT-021', 'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_action_retrieval_distinguishes_file_and_record_failure', 'Verify action retrieval failure metrics', 'Malformed file yields no identified failed record; identifiable malformed record yields FailureCount=1. Both fail, return no successful records and preserve file bytes.'),
-    TestCaseSpec('CIT-022', 'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_failed_persistence_counts_one_record_and_preserves_storage', 'Verify failed action persistence metrics', 'Injected replace error preserves original JSON and removes temp file; save boundaries report SuccessCount=0, FailureCount=1, nested empty read reports 0/0 success.'),
-]
+from tests.utils._test_execution import run_level
+
+TEST_PATH = "tests/test_suite/component_integration"
+
+
+def main() -> int:
+    return run_level("CIT", TEST_PATH)
+
+
 if __name__ == "__main__":
-    raise SystemExit(execute_suite(PROJECT_ROOT, CIT_CASES, "component_integration", "CIT", "Component Integration Test", "Component Integration Test Summary Report", selectors=["tests/test_suite/component_integration"]))
+    raise SystemExit(main())

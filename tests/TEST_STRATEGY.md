@@ -36,7 +36,7 @@ Define scenarios against approved requirements early, automate stable business-c
 
 The UT/CT distinction is based on the degree of isolation. Regression is an execution purpose, not a test level.
 
-**UT completion criteria:** Define test purpose, input, expected result and relevant requirement ID before generating tests. Exercise the approved 90-day aging boundary (89/90/91 days), filtering, empty inventory, explicit blank actions, invalid/missing input and dependency failures. Aging eligibility is enforced by the Presentation Layer under V5.5; Action Management tests must not imply an independent server-side aging validation requirement.
+**UT completion criteria:** Define test purpose, input, expected result and applicable requirement IDs (if any) before generating tests. Exercise the approved 90-day aging boundary (89/90/91 days), filtering, empty inventory, explicit blank actions, invalid/missing input and dependency failures. Aging eligibility is enforced by the Presentation Layer under V5.5; Action Management tests must not imply an independent server-side aging validation requirement.
 
 **CT completion criteria:** Verify public component behavior, data contracts, negative cases and recovery without relying on other real architecture components (CIT covers those interactions). Check operation outcomes, record counts and trace context where applicable. Verify repositories against temporary files and existing mock inventory/image references. CT is behavioral verification rather than a separate C0/C1/MC/DC coverage gate.
 
@@ -67,6 +67,7 @@ tests/
 │   └── run_regression.py
 ├── utils/
 │   ├── __init__.py
+│   ├── _test_execution.py
 │   └── _test_reporting.py
 ├── test_suite/
 │   ├── unit/
@@ -85,6 +86,7 @@ tests/
 │   ├── regression/
 │   └── logs/
 ├── __init__.py
+├── conftest.py                # Test metadata validation at pytest collection
 ├── requirements-test.txt
 ├── run_tests.bat              # Unified Windows menu
 ├── Requirement_Traceability_Matrix.html
@@ -120,13 +122,63 @@ runs UT, CT, CIT, UI and ST, excludes Core Regression, and generates
 the aggregate HTML with relative links to each level's summary. Option 7
 executes Core Regression separately. For automation, execute
 `python -m tests.runners.run_all` or the corresponding dedicated runner
-module from the project root using the project interpreter. Test IDs,
-selectors, objectives and acceptance criteria are unchanged.
+module from the project root using the project interpreter.
 
+### Test case metadata
 
-`runners/run_component.py` executes the entire component directory; its explicit manifest assigns CT-001–CT-037, objectives and acceptance criteria. Any newly collected test missing from the manifest makes the report incomplete and returns a failure exit code until the manifest is updated. The same report generator is shared with the regression runner.
+Each test case has one stable ID, requirement IDs, objective and English acceptance criterion
+declared beside its implementation using `pytest.mark.test_case`. For example:
 
-`runners/run_regression.py` is the executable manifest: each selected case defines a stable REG ID, pytest selector, objective and acceptance criteria based on its assertions. New UT/CT/CIT/UI cases are **not automatically added**. Review business criticality, defect recurrence, change risk and execution cost before modifying the selection. Preserve equivalent coverage when replacing a test.
+```python
+@pytest.mark.test_case(
+    id="UT-NNN",
+    requirements=("RQ-1-2", "RQ-2-3"),
+    objective="Describe the intention",
+    acceptance_criteria="Describe the expected result.",
+)
+def test_example():
+    ...
+```
+
+For a parameterized test, attach an individual `test_case` mark to each
+`pytest.param(..., id="scenario", marks=pytest.mark.test_case(...))` row.
+The parameter ID identifies the pytest scenario; the canonical Test ID is
+the stable ID used by test reports and requirement traceability.
+
+- **Add a case:** assign a new unused level-prefixed ID, applicable RQ IDs (or an explicit empty tuple), objective and criteria
+  in the test source. Dedicated level runners discover it automatically.
+- **Modify, rename or move within a level:** keep its canonical ID if its
+  intent is unchanged. The pytest selector is resolved at collection time.
+- **Delete a case:** remove its test definition and any reference in the Core
+  Regression ID list. Do not reuse retired IDs.
+- **Validation:** pytest collection rejects missing or duplicate metadata,
+  an ID with the wrong level prefix, empty objective/criteria fields, and missing requirement metadata, duplicate or incorrectly formatted RQ IDs (RQ-N-N). An explicit empty
+  `requirements=()` is valid for a test without an applicable RQ.
+  Regression collection rejects duplicate or unknown selected IDs.
+
+Dedicated runners select the complete level directory. The shared execution
+utility obtains the actual collected test metadata through pytest; the
+temporary machine-readable collection result is not a second maintained
+catalog. Report creation and UT coverage are shared utilities. Each detailed
+test summary includes the RQ IDs from the collected metadata; Core Regression
+inherits them from the original test cases. A report shows N/A for an intentionally
+unlinked case. UT coverage links are in Section 1
+(Execution Information).
+
+Test-to-RQ mappings are maintained only in test definitions. Choose applicable
+RQ IDs against the current System Design. The collection hook validates ID
+format and uniqueness within each test; it does not check IDs against a
+separate requirement catalog. Test reports show the current links when run.
+A link does not prove verification of every requirement clause. The target is that all System Design RQs have
+meaningful behavioral or design evidence, not that every test case has a link.
+Technical and structural cases without a directly relevant RQ use
+`requirements=()`. For RQ-1-5, RQ-2-9 and RQ-2-12, tests demonstrate relevant
+behavior and source/design inspection addresses the architectural assumptions.
+`runners/run_regression.py` lists 71 canonical IDs only. Regression results
+display the original Test IDs (UT/CT/CIT/UI), not separate REG aliases.
+All 257 canonical IDs, objectives, criteria and tested behavior are preserved
+from the previous baseline. Regression membership is unchanged. New tests
+are not automatically added to Core Regression.
 
 - Execute core regression after every application code change and before commit. Execute the complete UT suite when changing units or test coverage, and the full CT suite when changing component contracts or storage behavior.
 - A UT, CT, CIT or regression PASS requires all listed cases to pass, a successful pytest exit code and valid, complete matching XML results. Failed, skipped, errored or missing tests cannot produce an overall PASS. Runners propagate execution/reporting failures through nonzero exit codes.
@@ -139,13 +191,13 @@ selectors, objectives and acceptance criteria are unchanged.
 | `All_Test_Summary_report.html` | Aggregate executed, passed and failed counts, per-level status and relative summary links; excludes Core Regression. |
 | `ui/UI_Summary_report.html`, `ui/UI_results.xml` | UI execution results. |
 | `system/ST_Summary_report.html`, `system/ST_results.xml` | System workflow execution results. |
-| `unit/UT_Summary_report.html` | Shared execution summary with collected UT selectors, source-derived steps and assertions; links to native coverage index after success. |
+| `unit/UT_Summary_report.html` | Shared execution summary with collected UT selectors, source-derived steps and assertions; links to native coverage index and coverage JSON in Execution Information after success. |
 | `unit/index.html` | Native Coverage.py C0/C1 report. |
 | `unit/UT_results.xml` | Native pytest JUnit XML. |
 | `component_integration/CIT_Summary_report.html` | CIT-001–022 execution summary, steps and acceptance criteria. |
 | `component_integration/CIT_results.xml` | Native pytest JUnit XML. |
 | `unit/coverage.json` | Machine-readable C0/C1 counts and coverage data. |
-| `component/CT_Summary_report.html` | Same readable execution format as regression, with independent CT IDs and component contract acceptance criteria. |
+| `component/CT_Summary_report.html` | Same readable execution format as regression, with CT IDs and component contract acceptance criteria. |
 | `component/CT_results.xml` | Native pytest JUnit XML for the complete CT suite. |
 | `regression/Regression_Summary_report.html` | Execution information, counts by test level, pass rate, test IDs, objectives, executable test steps, acceptance criteria, results, duration and expandable failure details. |
 | `regression/Regression_results.xml` | Native pytest JUnit XML used to derive the HTML execution results by matching selected node IDs. |
@@ -153,20 +205,20 @@ selectors, objectives and acceptance criteria are unchanged.
 
 UT executes only `test_suite/unit/` and prints C0/C1 for each module and the total; a shared execution summary and separate native coverage index are generated in the same directory. Before UT test execution, the runner removes previous summary/JSON outputs; failed tests do not publish passing coverage.
 
-CT and regression metadata are defined in their manifests; execution status and duration come from actual XML and process outcome. Additional pytest subtest outcomes are shown separately. Reports reflect the latest run; preserve historical copies outside the generated output tree if needed. Dedicated CIT, UI and System Test runners are available.
+All test metadata is declared directly in the corresponding test or parameter row; execution status and duration come from actual XML and process outcome. Additional pytest subtest outcomes are shown separately. Reports reflect the latest run; preserve historical copies outside the generated output tree if needed. Dedicated CIT, UI and System Test runners are available.
 
 ### Latest recorded verification
 
 | Verification | Recorded result (2026-12-20, Linux) |
 | --- | --- |
-| Dedicated UT | 173 passed; 13 additional subtests passed; C0/C1 results in Section 4 |
+| Dedicated UT | 173 passed; 13 additional subtests passed; C0/C1 links in Section 1 |
 | Dedicated CT | 37 passed; 43 additional subtests passed; all 37 CT cases matched XML |
 | Core regression | 71 passed; 62 additional subtests passed |
 | All dedicated test levels | 257 passed; 69 additional subtests passed (UT 173, CT 37, CIT 22, UI 22, ST 3) |
-| HTML regression reporting | All 71 manifest cases matched XML; failure, skip, subtest failure, setup error, missing XML, duplicate testcase and unmatched collection results checked using isolated scenarios |
+| HTML regression reporting | All 71 selected cases matched XML; failure, skip, subtest failure, setup error, missing XML, duplicate testcase and unmatched collection results checked using isolated scenarios |
 | Environment | Python 3.12.16; Streamlit 1.68.0; pytest 9.2.0; Coverage.py 7.18.0 |
 
-The 251 collected cases and 71 regression cases overlap; do not add their totals. These results establish only the verified scenarios on the local Linux baseline. Final Windows execution, formal ST, test-oracle review and requirement coverage remain outstanding.
+The 257 collected cases and 71 regression cases overlap; do not add their totals. These results establish only the verified scenarios on the local Linux baseline. Final Windows execution, formal ST, test-oracle review and requirement coverage remain outstanding.
 
 ## 6. Test Isolation
 

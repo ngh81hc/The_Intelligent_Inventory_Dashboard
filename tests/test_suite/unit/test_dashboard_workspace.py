@@ -9,46 +9,98 @@ ROWS=[{"vin":"A","is_aging":True},{"vin":"B","is_aging":False}]
 SUMMARY={"total_count":2,"aging_count":1,"non_aging_count":1,"aging_rate":50.0}
 
 @pytest.mark.parametrize("criteria,filtered,opened,pending,error", [
-    (ALL,ROWS,False,False,None),
-    (("Toyota","All","All"),[ROWS[0]],True,True,None),
-    (("All","Camry","All"),[ROWS[0]],True,False,None),
-    (("All","All","More than 90 days"),[ROWS[0]],True,False,None),
-    (("Honda","All","All"),[],True,False,None),
-    (ALL,ROWS,False,True,None),
-    (ALL,ROWS,False,False,"inventory"),
-    (("Toyota","All","All"),ROWS,True,False,"filter"),
-    (ALL,ROWS,True,False,"action"),
-],ids=["all","make-only","model-only","age-only","empty-filter","opening-with-pending","inventory-error","filter-error","action-error"])
+    pytest.param(
+        ALL, ROWS, False, False, None,
+        id='all',
+        marks=pytest.mark.test_case(
+            id='UT-063',
+            requirements=('RQ-2-1',),
+            objective='workspace orchestration[all]',
+            acceptance_criteria='With all filters at All on initial opening, request inventory once, render two vehicles and retrieve actions for A and B. Render the overall KPI summary once, no filtered-count caption; retain action fragment action_A.',
+        ),
+    ),
+    pytest.param(
+        ("Toyota","All","All"), [ROWS[0]], True, True, None,
+        id='make-only',
+        marks=pytest.mark.test_case(
+            id='UT-064',
+            requirements=('RQ-2-1',),
+            objective='workspace orchestration[make-only]',
+            acceptance_criteria='With Make=Toyota, request inventory twice and render the one matching vehicle A. Retrieve actions only for A, render overall KPIs once, show one result caption and retain action_A.',
+        ),
+    ),
+    pytest.param(
+        ("All","Camry","All"), [ROWS[0]], True, False, None,
+        id='model-only',
+        marks=pytest.mark.test_case(
+            id='UT-065',
+            requirements=('RQ-2-1',),
+            objective='workspace orchestration[model-only]',
+            acceptance_criteria='With Model=Camry, request inventory twice and render the one matching vehicle A. Retrieve actions only for A, render overall KPIs once, show one result caption and retain action_A.',
+        ),
+    ),
+    pytest.param(
+        ("All","All","More than 90 days"), [ROWS[0]], True, False, None,
+        id='age-only',
+        marks=pytest.mark.test_case(
+            id='UT-066',
+            requirements=('RQ-2-1',),
+            objective='workspace orchestration[age-only]',
+            acceptance_criteria='With Stock Age=More than 90 days, request inventory twice and render only A. Retrieve actions only for A, render overall KPIs once, show one result caption and retain action_A.',
+        ),
+    ),
+    pytest.param(
+        ("Honda","All","All"), [], True, False, None,
+        id='empty-filter',
+        marks=pytest.mark.test_case(
+            id='UT-067',
+            requirements=('RQ-2-1',),
+            objective='workspace orchestration[empty-filter]',
+            acceptance_criteria='For a filter matching no vehicles, request inventory twice and render no vehicle or filtered-count caption. Render overall KPIs, show an info notice, skip action retrieval and leave no action fragments.',
+        ),
+    ),
+    pytest.param(
+        ALL, ROWS, False, True, None,
+        id='opening-with-pending',
+        marks=pytest.mark.test_case(
+            id='UT-068',
+            requirements=('RQ-2-1',),
+            objective='workspace orchestration[opening-with-pending]',
+            acceptance_criteria='When opening with a pending interaction and all filters at All, request inventory once, render both vehicles and retrieve actions for A and B. Render overall KPIs once, no filtered-count caption; retain action_A.',
+        ),
+    ),
+    pytest.param(
+        ALL, ROWS, False, False, "inventory",
+        id='inventory-error',
+        marks=pytest.mark.test_case(
+            id='UT-069',
+            requirements=(),
+            objective='workspace orchestration[inventory-error]',
+            acceptance_criteria='If initial inventory retrieval fails, display one error, render no vehicles and do not render KPIs.',
+        ),
+    ),
+    pytest.param(
+        ("Toyota","All","All"), ROWS, True, False, "filter",
+        id='filter-error',
+        marks=pytest.mark.test_case(
+            id='UT-070',
+            requirements=(),
+            objective='workspace orchestration[filter-error]',
+            acceptance_criteria='If filtered inventory retrieval fails, display one error, render no vehicles and do not render KPIs.',
+        ),
+    ),
+    pytest.param(
+        ALL, ROWS, True, False, "action",
+        id='action-error',
+        marks=pytest.mark.test_case(
+            id='UT-071',
+            requirements=(),
+            objective='workspace orchestration[action-error]',
+            acceptance_criteria='If action retrieval fails, still render two vehicles and overall KPIs; request inventory once and attempt action retrieval for A and B. Show one warning, clear the action map and action fragments; show no filtered-count caption.',
+        ),
+    ),
+])
 def test_workspace_orchestration(criteria,filtered,opened,pending,error):
-    # Acceptance Criteria [all]:
-    #   With all filters at All on initial opening, request inventory once, render two vehicles and retrieve
-    #   actions for A and B.
-    #   Render the overall KPI summary once, no filtered-count caption; retain action fragment action_A.
-    # Acceptance Criteria [make-only]:
-    #   With Make=Toyota, request inventory twice and render the one matching vehicle A.
-    #   Retrieve actions only for A, render overall KPIs once, show one result caption and retain action_A.
-    # Acceptance Criteria [model-only]:
-    #   With Model=Camry, request inventory twice and render the one matching vehicle A.
-    #   Retrieve actions only for A, render overall KPIs once, show one result caption and retain action_A.
-    # Acceptance Criteria [age-only]:
-    #   With Stock Age=More than 90 days, request inventory twice and render only A.
-    #   Retrieve actions only for A, render overall KPIs once, show one result caption and retain action_A.
-    # Acceptance Criteria [empty-filter]:
-    #   For a filter matching no vehicles, request inventory twice and render no vehicle or filtered-count
-    #   caption.
-    #   Render overall KPIs, show an info notice, skip action retrieval and leave no action fragments.
-    # Acceptance Criteria [opening-with-pending]:
-    #   When opening with a pending interaction and all filters at All, request inventory once, render both
-    #   vehicles and retrieve actions for A and B.
-    #   Render overall KPIs once, no filtered-count caption; retain action_A.
-    # Acceptance Criteria [inventory-error]:
-    #   If initial inventory retrieval fails, display one error, render no vehicles and do not render KPIs.
-    # Acceptance Criteria [filter-error]:
-    #   If filtered inventory retrieval fails, display one error, render no vehicles and do not render KPIs.
-    # Acceptance Criteria [action-error]:
-    #   If action retrieval fails, still render two vehicles and overall KPIs; request inventory once and
-    #   attempt action retrieval for A and B.
-    #   Show one warning, clear the action map and action fragments; show no filtered-count caption.
     state={"dashboard_opened":opened}
     if opened:
         state["editing_vin"]="A"

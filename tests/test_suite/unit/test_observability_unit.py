@@ -1,5 +1,6 @@
 """Isolated tests for log formatting and retention-worker scheduling."""
 
+import pytest
 from datetime import datetime, timezone
 import logging
 from pathlib import Path
@@ -10,11 +11,13 @@ from tests.test_suite._observability_helpers import OperationTracingCase
 
 
 class TestOperationTracing(OperationTracingCase):
+    @pytest.mark.test_case(
+        id='UT-147',
+        requirements=('RQ-5-2',),
+        objective='exact approved header and started field order',
+        acceptance_criteria='Match the exact approved STARTED block: UTC timestamp, INFO, DF-01, Dashboard UI, inventory.request, operation.started, message, STARTED outcome, fixed CID and depth 0, in that order.',
+    )
     def test_exact_approved_header_and_started_field_order(self):
-        # Acceptance Criteria:
-        #   Match the exact approved STARTED block: UTC timestamp, INFO, DF-01, Dashboard UI,
-        #   inventory.request, operation.started, message, STARTED outcome, fixed CID and depth 0, in that
-        #   order.
         cid = "69c68517ed5c4583ab61ec9de9d4cf06"
         token = obs._CONTEXT.set(obs.OperationContext(
             cid, "DF-01", "inventory.request", 0
@@ -44,10 +47,13 @@ class TestOperationTracing(OperationTracingCase):
 
 
 class TestLogStorage(unittest.TestCase):
+    @pytest.mark.test_case(
+        id='UT-148',
+        requirements=('RQ-5-7',),
+        objective='retention worker runs even without application activity',
+        acceptance_criteria='The retention worker runs cleanup twice during the simulated idle periods and waits using the configured cleanup interval.',
+    )
     def test_retention_worker_runs_even_without_application_activity(self):
-        # Acceptance Criteria:
-        #   The retention worker runs cleanup twice during the simulated idle periods and waits using the
-        #   configured cleanup interval.
         stopper = Mock()
         stopper.wait.side_effect = [False, False, True]
         with patch.object(obs, "_run_retention") as cleanup:

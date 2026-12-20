@@ -25,6 +25,12 @@ def launch():
     assert not app.exception
     return app
 
+@pytest.mark.test_case(
+    id='ST-001',
+    requirements=('RQ-1-1', 'RQ-1-6', 'RQ-2-1', 'RQ-2-9', 'RQ-2-12', 'RQ-3-1', 'RQ-3-4', 'RQ-3-6'),
+    objective='inventory workflow',
+    acceptance_criteria='On launch, display 40 vehicle images. Toyota + Camry filters display two vehicles; adding More than 90 days displays one vehicle with Propose. Clear Filters restores all 40 images without an app exception.',
+)
 def test_inventory_workflow(storage):
     app = launch()
     assert len(app.get('image')) == 40
@@ -38,6 +44,12 @@ def test_inventory_workflow(storage):
     assert len(app.get('image')) == 40
     assert not app.exception
 
+@pytest.mark.test_case(
+    id='ST-002',
+    requirements=('RQ-1-3', 'RQ-1-4', 'RQ-2-1', 'RQ-2-8', 'RQ-3-2', 'RQ-3-3', 'RQ-3-8', 'RQ-3-9'),
+    objective='action workflow new session',
+    acceptance_criteria='Save Promote vehicle to action storage; a new app session displays Edit and preselects the saved action. Change it to Reduce price; storage contains exactly the selected VIN and new action. Inventory JSON bytes remain unchanged and no app exception occurs.',
+)
 def test_action_workflow_new_session(storage):
     inventory = ROOT / 'data_layer/storage/inventory.json'
     original = inventory.read_bytes()
@@ -56,6 +68,12 @@ def test_action_workflow_new_session(storage):
     assert inventory.read_bytes() == original
     assert not app.exception
 
+@pytest.mark.test_case(
+    id='ST-003',
+    requirements=('RQ-2-1', 'RQ-3-7'),
+    objective='corrupt storage recovery',
+    acceptance_criteria='With malformed action JSON, display a warning and all 40 inventory images; the malformed file stays unchanged. After replacing the corrupt file with an empty action list and starting a new session, Propose is available and no warning remains.',
+)
 def test_corrupt_storage_recovery(storage):
     storage.write_text('invalid json')
     app = launch()

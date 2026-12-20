@@ -1,5 +1,6 @@
 """UI behavior and structural layout regression checks."""
 
+import pytest
 from datetime import date
 from pathlib import Path
 import re
@@ -14,6 +15,12 @@ APP_PATH = Path(__file__).resolve().parents[3] / "app.py"
 
 
 class TestDashboardLayout(unittest.TestCase):
+    @pytest.mark.test_case(
+        id='UI-011',
+        requirements=(),
+        objective='kpis and filters are outside vehicle scroll container',
+        acceptance_criteria='The native inventory container has positive fixed height and 40 images, KPI panel has four metrics, and three filters plus Clear Filters are outside the vehicle list.',
+    )
     def test_kpis_and_filters_are_outside_vehicle_scroll_container(self):
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
         self.assertFalse(app.exception)
@@ -40,6 +47,12 @@ class TestDashboardLayout(unittest.TestCase):
         self.assertEqual(len(vehicle_list.get("selectbox")), 0)
         self.assertFalse(any("40 vehicle(s) found" in c.value for c in app.caption))
 
+    @pytest.mark.test_case(
+        id='UI-012',
+        requirements=('RQ-1-1', 'RQ-2-1'),
+        objective='clear filters restores all vehicles and reset widgets',
+        acceptance_criteria='Clear Filters resets all three widgets to All, restores all 40 images and preserves overall KPI values without exceptions.',
+    )
     def test_clear_filters_restores_all_vehicles_and_reset_widgets(self):
         date_patch = patch.object(dashboard, "date")
         fixed_date = date_patch.start()
@@ -62,6 +75,12 @@ class TestDashboardLayout(unittest.TestCase):
         self.assertEqual(len(app.get("image")), 40)
         self.assertEqual({metric.label: metric.value for metric in app.metric}, original_metrics)
 
+    @pytest.mark.test_case(
+        id='UI-013',
+        requirements=(),
+        objective='desktop vehicle list has positive height floor',
+        acceptance_criteria='The desktop stylesheet has a 260px minimum height and a positive clamp expression; no zero-height rule is present.',
+    )
     def test_desktop_vehicle_list_has_positive_height_floor(self):
         # AppTest cannot evaluate browser layout. This targeted stylesheet
         # guard catches the exact zero-height regression from the previous
@@ -74,6 +93,12 @@ class TestDashboardLayout(unittest.TestCase):
         self.assertRegex(desktop_rules, r"min-height:\s*260px\s*!important")
         self.assertNotRegex(desktop_rules, r"(?<![-\w])height:\s*0(?:px)?\s*(?:!important)?;")
 
+    @pytest.mark.test_case(
+        id='UI-014',
+        requirements=(),
+        objective='sidebar links target existing sections',
+        acceptance_criteria='Overview and Inventory links match existing section IDs; Statistics and Settings are disabled; redundant Vehicle Inventory title is absent.',
+    )
     def test_sidebar_links_target_existing_sections(self):
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
         self.assertFalse(app.exception)
@@ -87,6 +112,12 @@ class TestDashboardLayout(unittest.TestCase):
         self.assertIn('class="inventory-column-header" id="vehicle-inventory"', page_html)
         self.assertNotIn("Vehicle Inventory", [header.value for header in app.subheader])
 
+    @pytest.mark.test_case(
+        id='UI-015',
+        requirements=(),
+        objective='banner uses all unique makes and is independent of filters',
+        acceptance_criteria='The banner contains one logo per expected make in the expected order and retains the same make list after filtering.',
+    )
     def test_banner_uses_all_unique_makes_and_is_independent_of_filters(self):
         fixture = json.loads((APP_PATH.parent / "data_layer/storage/inventory.json").read_text())
         expected = sorted({vehicle["make"] for vehicle in fixture})

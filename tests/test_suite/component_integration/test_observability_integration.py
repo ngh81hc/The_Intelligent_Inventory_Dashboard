@@ -1,5 +1,6 @@
 """Integration tests for correlation and logging across the application data flows."""
 
+import pytest
 from datetime import date
 import json
 import logging
@@ -14,6 +15,12 @@ from tests.test_suite._observability_helpers import OperationTracingCase
 
 
 class TestOperationTracing(OperationTracingCase):
+    @pytest.mark.test_case(
+        id='CIT-010',
+        requirements=('RQ-1-5', 'RQ-3-4', 'RQ-5-3', 'RQ-5-4', 'RQ-5-5', 'RQ-5-6'),
+        objective='Trace the DF-01 inventory flow',
+        acceptance_criteria='40 records are returned; UI, inventory processing, repository read and aging analysis share one CID and have correct completion outcome, duration and record-level counts (40/0 at each boundary).',
+    )
     def test_df01_traces_inventory_repository_aging_and_ui(self):
         records = dashboard.request_inventory(reference_date=date(2026, 12, 19))
         self.assertEqual(len(records), 40)
@@ -24,6 +31,12 @@ class TestOperationTracing(OperationTracingCase):
         self.assertTrue(all(e["success_count"] == 40 and e["failure_count"] == 0
                             for e in self.completed()))
 
+    @pytest.mark.test_case(
+        id='CIT-011',
+        requirements=('RQ-1-5', 'RQ-2-4', 'RQ-2-6', 'RQ-3-2', 'RQ-3-3', 'RQ-3-7', 'RQ-5-3', 'RQ-5-4', 'RQ-5-5', 'RQ-5-6'),
+        objective='Trace DF-02 save and retrieval independently',
+        acceptance_criteria='Save and retrieve one action using temporary storage; each flow traces its expected component operations, correct record success/failure counts and a different CID.',
+    )
     def test_df02_save_and_retrieve_have_distinct_ids_and_use_temp_storage(self):
         with tempfile.TemporaryDirectory() as directory:
             action_path = Path(directory) / "actions.json"
@@ -55,6 +68,12 @@ class TestOperationTracing(OperationTracingCase):
                                     for e in self.completed()))
                 self.assertNotEqual(saved_id, self.completed()[-1]["correlation_id"])
 
+    @pytest.mark.test_case(
+        id='CIT-012',
+        requirements=('RQ-2-4', 'RQ-3-3', 'RQ-5-3', 'RQ-5-4', 'RQ-5-6'),
+        objective='Trace failed action validation',
+        acceptance_criteria='The validation returns failure; DF-02.2 completes with zero successful records, FailureCount=1 and a failure outcome, and a WARNING is logged.',
+    )
     def test_failed_validation_is_not_reported_as_success(self):
         result = dashboard.request_action_save("", "Promote vehicle")
         self.assertFalse(result["success"])
@@ -65,6 +84,12 @@ class TestOperationTracing(OperationTracingCase):
         self.assertTrue(any(entry["level"] == "WARNING"
                             for entry in self.capture.entries))
 
+    @pytest.mark.test_case(
+        id='CIT-013',
+        requirements=('RQ-5-3', 'RQ-5-4', 'RQ-5-5', 'RQ-5-6'),
+        objective='Trace inventory read failures',
+        acceptance_criteria='A missing file raises FileNotFoundError; all expected DF-01 completions record ERROR/failure, zero identified records (SuccessCount=0, FailureCount=0) and clear tracing context.',
+    )
     def test_inventory_io_failure_is_logged_and_context_is_reset(self):
         with tempfile.TemporaryDirectory() as directory:
             missing = Path(directory) / "missing.json"
@@ -79,6 +104,12 @@ class TestOperationTracing(OperationTracingCase):
                             and entry["level"] == "ERROR"
                             and entry["success_count"] == 0 and entry["failure_count"] == 0 for entry in self.completed()))
 
+    @pytest.mark.test_case(
+        id='CIT-014',
+        requirements=('RQ-2-10', 'RQ-5-3', 'RQ-5-4', 'RQ-5-6'),
+        objective='Correlate missing-image warnings',
+        acceptance_criteria='The vehicle remains available with no image path; the repository warning shares the successful DF-01 CID.',
+    )
     def test_missing_image_warning_shares_the_inventory_correlation_id(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "inventory.json"
@@ -97,6 +128,12 @@ class TestOperationTracing(OperationTracingCase):
         self.assertEqual(warning["correlation_id"], self.completed()[-1]["correlation_id"])
         self.assertEqual(warning["operation"], "inventory.repository.read")
 
+    @pytest.mark.test_case(
+        id='CIT-015',
+        requirements=('RQ-5-4',),
+        objective='Restore tracing context after errors',
+        acceptance_criteria='Nested interaction, request and related logging scopes restore their context and correlation overrides after success or exceptions.',
+    )
     def test_request_and_related_log_scopes_restore_context_on_error(self):
         interaction = obs.begin_user_interaction(
             "DF-01", "ui.dashboard.open", "Open", "presentation.dashboard"
@@ -125,6 +162,12 @@ class TestOperationTracing(OperationTracingCase):
         logger.warning("Unrelated warning")
         self.assertIsNone(self.capture.entries[-1]["correlation_id"])
 
+    @pytest.mark.test_case(
+        id='CIT-019',
+        requirements=('RQ-2-2', 'RQ-3-4', 'RQ-5-3', 'RQ-5-5', 'RQ-5-6'),
+        objective='Verify filtered and empty record metrics',
+        acceptance_criteria='Repository and aging return 40 successful records; filtered request/processing return 4 or 0 successful records, all FailureCount=0.',
+    )
     def test_filtered_and_empty_record_counts_at_each_boundary(self):
         for make, expected in (("BMW", 4), ("Unknown", 0)):
             with self.subTest(make=make):
@@ -138,6 +181,12 @@ class TestOperationTracing(OperationTracingCase):
                                  {"inventory.request": expected, "inventory.process": expected,
                                   "inventory.repository.read": 40, "aging.analyze": 40})
 
+    @pytest.mark.test_case(
+        id='CIT-020',
+        requirements=('RQ-2-3', 'RQ-5-3', 'RQ-5-4', 'RQ-5-5', 'RQ-5-6'),
+        objective='Verify failed record in atomic aging batch',
+        acceptance_criteria='Repository reads 3 records; bad date aborts aging, processing and request with zero successful outputs and one identified failed record per boundary.',
+    )
     def test_malformed_record_aborts_batch_and_propagates_failed_count(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "inventory.json"
@@ -158,6 +207,12 @@ class TestOperationTracing(OperationTracingCase):
                          {"inventory.repository.read": (3, 0), "aging.analyze": (0, 1),
                           "inventory.process": (0, 1), "inventory.request": (0, 1)})
 
+    @pytest.mark.test_case(
+        id='CIT-021',
+        requirements=('RQ-2-4', 'RQ-2-6', 'RQ-3-7', 'RQ-5-3', 'RQ-5-5', 'RQ-5-6'),
+        objective='Verify action retrieval failure metrics',
+        acceptance_criteria='Malformed file yields no identified failed record; identifiable malformed record yields FailureCount=1. Both fail, return no successful records and preserve file bytes.',
+    )
     def test_action_retrieval_distinguishes_file_and_record_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "actions.json"
@@ -178,6 +233,12 @@ class TestOperationTracing(OperationTracingCase):
                                             for e in self.completed()))
                         self.assertEqual(path.read_text(encoding="utf-8"), content)
 
+    @pytest.mark.test_case(
+        id='CIT-022',
+        requirements=('RQ-2-4', 'RQ-2-6', 'RQ-2-8', 'RQ-3-3', 'RQ-5-3', 'RQ-5-5', 'RQ-5-6'),
+        objective='Verify failed action persistence metrics',
+        acceptance_criteria='Injected replace error preserves original JSON and removes temp file; save boundaries report SuccessCount=0, FailureCount=1, nested empty read reports 0/0 success.',
+    )
     def test_failed_persistence_counts_one_record_and_preserves_storage(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "actions.json"

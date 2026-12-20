@@ -5,39 +5,78 @@ import pytest
 from business_logic import action_management as action
 
 @pytest.mark.parametrize("vin,selection,success,message", [
-    ("VIN-A", "Promote vehicle", True, "Proposed action saved successfully."),
-    (None, "Promote vehicle", False, "VIN is required."),
-    (" ", "Promote vehicle", False, "VIN is required."),
-    ("VIN-A", None, False, "Please select a proposed action."),
-    ("VIN-A", " ", False, "Please select a proposed action."),
-    ("VIN-A", "", True, "Proposed action saved successfully."),
-    (" VIN-A ", " Promote vehicle ", True, "Proposed action saved successfully."),
-], ids=["valid","vin-type","vin-empty","action-type","action-space","action-blank","trim"])
+    pytest.param(
+        "VIN-A", "Promote vehicle", True, "Proposed action saved successfully.",
+        id='valid',
+        marks=pytest.mark.test_case(
+            id='UT-001',
+            requirements=('RQ-2-4',),
+            objective='validation decision[valid]',
+            acceptance_criteria='Return success and "Proposed action saved successfully." Return VIN-A, Promote vehicle and the fixed UTC timestamp (2026-12-18 12:00:00+00:00); save that exact record once.',
+        ),
+    ),
+    pytest.param(
+        None, "Promote vehicle", False, "VIN is required.",
+        id='vin-type',
+        marks=pytest.mark.test_case(
+            id='UT-002',
+            requirements=('RQ-2-4',),
+            objective='validation decision[vin-type]',
+            acceptance_criteria='Reject a non-string VIN with failure and "VIN is required." Return no record and never call the repository write.',
+        ),
+    ),
+    pytest.param(
+        " ", "Promote vehicle", False, "VIN is required.",
+        id='vin-empty',
+        marks=pytest.mark.test_case(
+            id='UT-003',
+            requirements=('RQ-2-4',),
+            objective='validation decision[vin-empty]',
+            acceptance_criteria='Reject a VIN containing only whitespace with failure and "VIN is required." Return no record and never call the repository write.',
+        ),
+    ),
+    pytest.param(
+        "VIN-A", None, False, "Please select a proposed action.",
+        id='action-type',
+        marks=pytest.mark.test_case(
+            id='UT-004',
+            requirements=('RQ-2-4',),
+            objective='validation decision[action-type]',
+            acceptance_criteria='Reject a missing (None) action selection with failure and "Please select a proposed action." Return no record and never call the repository write.',
+        ),
+    ),
+    pytest.param(
+        "VIN-A", " ", False, "Please select a proposed action.",
+        id='action-space',
+        marks=pytest.mark.test_case(
+            id='UT-005',
+            requirements=('RQ-2-4',),
+            objective='validation decision[action-space]',
+            acceptance_criteria='Reject a whitespace-only action selection with failure and "Please select a proposed action." Return no record and never call the repository write.',
+        ),
+    ),
+    pytest.param(
+        "VIN-A", "", True, "Proposed action saved successfully.",
+        id='action-blank',
+        marks=pytest.mark.test_case(
+            id='UT-006',
+            requirements=('RQ-2-4',),
+            objective='validation decision[action-blank]',
+            acceptance_criteria='Accept an explicitly empty action as a successful save. Return VIN-A, an empty proposed action and the fixed UTC timestamp; persist that exact record once and show the success message.',
+        ),
+    ),
+    pytest.param(
+        " VIN-A ", " Promote vehicle ", True, "Proposed action saved successfully.",
+        id='trim',
+        marks=pytest.mark.test_case(
+            id='UT-007',
+            requirements=('RQ-2-4',),
+            objective='validation decision[trim]',
+            acceptance_criteria='Accept a VIN and action padded with whitespace; strip both to VIN-A and Promote vehicle. Return success, the success message and the fixed UTC timestamp; persist the trimmed record exactly once.',
+        ),
+    ),
+])
 def test_validation_decision(vin, selection, success, message):
-    # Acceptance Criteria [valid]:
-    #   Return success and "Proposed action saved successfully."
-    #   Return VIN-A, Promote vehicle and the fixed UTC timestamp (2026-12-18 12:00:00+00:00); save that
-    #   exact record once.
-    # Acceptance Criteria [vin-type]:
-    #   Reject a non-string VIN with failure and "VIN is required."
-    #   Return no record and never call the repository write.
-    # Acceptance Criteria [vin-empty]:
-    #   Reject a VIN containing only whitespace with failure and "VIN is required."
-    #   Return no record and never call the repository write.
-    # Acceptance Criteria [action-type]:
-    #   Reject a missing (None) action selection with failure and "Please select a proposed action."
-    #   Return no record and never call the repository write.
-    # Acceptance Criteria [action-space]:
-    #   Reject a whitespace-only action selection with failure and "Please select a proposed action."
-    #   Return no record and never call the repository write.
-    # Acceptance Criteria [action-blank]:
-    #   Accept an explicitly empty action as a successful save.
-    #   Return VIN-A, an empty proposed action and the fixed UTC timestamp; persist that exact record once
-    #   and show the success message.
-    # Acceptance Criteria [trim]:
-    #   Accept a VIN and action padded with whitespace; strip both to VIN-A and Promote vehicle.
-    #   Return success, the success message and the fixed UTC timestamp; persist the trimmed record exactly
-    #   once.
     fixed = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
     with patch.object(action, "datetime") as clock, \
          patch.object(action.action_repository, "upsert_action", side_effect=lambda x: x) as write:

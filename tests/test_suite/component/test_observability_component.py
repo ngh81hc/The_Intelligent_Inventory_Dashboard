@@ -1,5 +1,6 @@
 """Component tests for log storage, formatting, retention and failure handling."""
 
+import pytest
 from datetime import datetime, timedelta, timezone
 import logging
 import os
@@ -12,6 +13,12 @@ from tests.test_suite._observability_helpers import OperationTracingCase
 
 
 class TestOperationTracing(OperationTracingCase):
+    @pytest.mark.test_case(
+        id='CT-003',
+        requirements=('RQ-5-3', 'RQ-5-6'),
+        objective='Sanitize user interaction details',
+        acceptance_criteria='Allow listed fields, escape embedded newlines and omit unknown fields; STARTED/SUCCESS and final record count of four remain correct.',
+    )
     def test_user_details_are_whitelisted_and_escaped_in_blocks(self):
         with tempfile.TemporaryDirectory() as directory:
             handler = obs.DailyLogHandler(Path(directory))
@@ -37,6 +44,12 @@ class TestOperationTracing(OperationTracingCase):
             self.assertIn("RecordCount=4", complete)
             self.assertIn("Outcome=STARTED", start)
 
+    @pytest.mark.test_case(
+        id='CT-004',
+        requirements=('RQ-5-2', 'RQ-5-3', 'RQ-5-4', 'RQ-5-6'),
+        objective='Verify readable structured log blocks',
+        acceptance_criteria='Exactly two blocks separated by one blank line; shared CID, STARTED/SUCCESS, count and duration fields follow the approved format; completion has SuccessCount=4 and FailureCount=0, start has neither.',
+    )
     def test_readable_event_blocks_have_one_blank_line_and_trace_fields(self):
         with tempfile.TemporaryDirectory() as directory:
             handler = obs.DailyLogHandler(Path(directory))
@@ -71,6 +84,12 @@ class TestOperationTracing(OperationTracingCase):
 
 
 class TestLogStorage(unittest.TestCase):
+    @pytest.mark.test_case(
+        id='CT-005',
+        requirements=('RQ-5-2',),
+        objective='Verify UTC daily log naming',
+        acceptance_criteria='Each UTC date creates its corresponding numbered log with the exact expected timestamp header and message.',
+    )
     def test_daily_readable_log_and_utc_rollover(self):
         with tempfile.TemporaryDirectory() as directory:
             handler = obs.DailyLogHandler(Path(directory))
@@ -97,6 +116,12 @@ class TestLogStorage(unittest.TestCase):
                                   tzinfo=timezone.utc).timestamp()
         return record
 
+    @pytest.mark.test_case(
+        id='CT-006',
+        requirements=(),
+        objective='Verify byte-size rotation and restart',
+        acceptance_criteria='Rotate at the UTF-8 byte limit, append to the correct numbered file after restart and reset numbering on a new UTC date; no file exceeds the limit.',
+    )
     def test_rotation_exact_utf8_limit_and_restart(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -127,6 +152,12 @@ class TestLogStorage(unittest.TestCase):
             self.assertTrue((root / "dashboard-2026-12-20-001.log").exists())
             self.assertTrue(all(path.stat().st_size <= limit for path in root.glob("*.log")))
 
+    @pytest.mark.test_case(
+        id='CT-007',
+        requirements=(),
+        objective='Verify default 1 MiB rotation',
+        acceptance_criteria='The limit is 1,048,576 bytes; writing beyond it creates a second file while each file stays within the limit.',
+    )
     def test_default_one_mib_rotation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -145,6 +176,12 @@ class TestLogStorage(unittest.TestCase):
             self.assertEqual(files[1].read_bytes(), payload)
             self.assertTrue(all(p.stat().st_size <= 1048576 for p in files))
 
+    @pytest.mark.test_case(
+        id='CT-008',
+        requirements=('RQ-5-4',),
+        objective='Handle an oversized log message',
+        acceptance_criteria='Keep the file within the configured limit, substitute the approved omission message and preserve CID and depth without changing the original log record.',
+    )
     def test_oversized_message_preserves_trace_fields(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -164,6 +201,12 @@ class TestLogStorage(unittest.TestCase):
             self.assertIn("Depth=0", content)
             self.assertEqual(record.getMessage(), "車" * 2000)
 
+    @pytest.mark.test_case(
+        id='CT-009',
+        requirements=(),
+        objective='Protect legacy and occupied log files',
+        acceptance_criteria='The legacy file is unchanged and a new non-conflicting numbered log is created.',
+    )
     def test_rotation_does_not_append_to_legacy_or_occupied_paths(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -177,6 +220,12 @@ class TestLogStorage(unittest.TestCase):
             self.assertEqual(legacy.read_bytes(), b"legacy")
             self.assertTrue((root / "dashboard-2026-12-19-002.log").is_file())
 
+    @pytest.mark.test_case(
+        id='CT-010',
+        requirements=('RQ-5-7',),
+        objective='Apply seven-day log retention',
+        acceptance_criteria='Only eligible files last modified strictly more than seven days earlier are deleted; boundary, recent and unrelated files remain.',
+    )
     def test_retention_deletes_only_files_older_than_seven_days(self):
         now = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
         with tempfile.TemporaryDirectory() as directory:
@@ -206,6 +255,12 @@ class TestLogStorage(unittest.TestCase):
             for name, (_, should_delete) in cases.items():
                 self.assertEqual((root / name).exists(), not should_delete, name)
 
+    @pytest.mark.test_case(
+        id='CT-011',
+        requirements=('RQ-5-1',),
+        objective='Avoid duplicate logging configuration',
+        acceptance_criteria='Repeated setup creates one cleanup worker, one log file and the expected two handlers.',
+    )
     def test_logging_configuration_is_idempotent(self):
         # Avoid touching live AppTest configuration or starting a real thread.
         saved = []
@@ -233,6 +288,12 @@ class TestLogStorage(unittest.TestCase):
                 logger.setLevel(level)
                 logger.propagate = propagate
 
+    @pytest.mark.test_case(
+        id='CT-012',
+        requirements=(),
+        objective='Handle log write failures',
+        acceptance_criteria='The handler reports the failure once without propagating the write exception.',
+    )
     def test_write_failure_does_not_escape_handler(self):
         with tempfile.TemporaryDirectory() as directory:
             not_a_directory = Path(directory) / "blocked"

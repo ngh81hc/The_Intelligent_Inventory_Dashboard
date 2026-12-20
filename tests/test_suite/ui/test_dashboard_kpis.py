@@ -1,5 +1,6 @@
 """UI tests for dashboard KPI behavior."""
 
+import pytest
 from datetime import date
 import unittest
 from unittest.mock import patch
@@ -44,6 +45,12 @@ class TestDashboardKPIs(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual({m.label: m.value for m in app.metric}, expected)
 
+    @pytest.mark.test_case(
+        id='UI-008',
+        requirements=('RQ-1-1', 'RQ-2-1'),
+        objective='overall kpis stay constant when vehicle filters change',
+        acceptance_criteria='Overall metrics remain unchanged across make/model/age and no-match filters; the initial inventory loads once and filtered record counts match.',
+    )
     def test_overall_kpis_stay_constant_when_vehicle_filters_change(self):
         expected = {"Total Inventory": "4", "Aging Stock": "2",
                     "Non-aging Stock": "2", "Aging Rate": "50.0%"}
@@ -65,6 +72,12 @@ class TestDashboardKPIs(unittest.TestCase):
         self.assert_metrics(app, expected)
         self.assertTrue(any("No vehicles match" in info.value for info in app.info))
 
+    @pytest.mark.test_case(
+        id='UI-009',
+        requirements=(),
+        objective='empty inventory shows zero kpis',
+        acceptance_criteria='All counts are zero, aging rate is 0.0% and the empty-inventory message is displayed.',
+    )
     def test_empty_inventory_shows_zero_kpis(self):
         self.repository.return_value = []
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()
@@ -72,6 +85,12 @@ class TestDashboardKPIs(unittest.TestCase):
                                   "Non-aging Stock": "0", "Aging Rate": "0.0%"})
         self.assertTrue(any("No vehicles match" in info.value for info in app.info))
 
+    @pytest.mark.test_case(
+        id='UI-010',
+        requirements=(),
+        objective='retrieval failure does not show misleading zero kpis',
+        acceptance_criteria='Display the retrieval error, render no KPI metrics and avoid an unhandled application exception.',
+    )
     def test_retrieval_failure_does_not_show_misleading_zero_kpis(self):
         self.repository.side_effect = OSError("inventory unavailable")
         app = AppTest.from_file(str(APP_PATH), default_timeout=30).run()

@@ -1,5 +1,6 @@
 """Component tests for the inventory dataset and local image references."""
 
+import pytest
 from collections import Counter
 import hashlib
 import json
@@ -10,6 +11,12 @@ from data_layer.repositories.inventory_repository import get_vehicles
 
 
 class TestVehicleImageReferences(unittest.TestCase):
+    @pytest.mark.test_case(
+        id='CT-001',
+        requirements=('RQ-1-4', 'RQ-2-7', 'RQ-2-9', 'RQ-2-10'),
+        objective='Verify inventory dataset and image integrity',
+        acceptance_criteria='40 unique VINs, 25 models/images, 15 repeated models and 12 makes with 2–4 units each; local image files exist, repeated model images match and repeated prices differ.',
+    )
     def test_all_mock_records_have_local_images(self):
         vehicles = get_vehicles()
         self.assertEqual(len(vehicles), 40)
@@ -43,6 +50,12 @@ class TestVehicleImageReferences(unittest.TestCase):
                 self.assertTrue(vehicle["image_ref"].startswith("vehicle_images/"))
                 self.assertTrue(Path(vehicle["image_path"]).is_file())
 
+    @pytest.mark.test_case(
+        id='CT-002',
+        requirements=('RQ-2-5', 'RQ-2-10', 'RQ-5-6'),
+        objective='Handle invalid image references',
+        acceptance_criteria='Preserve every input record; resolve the valid image, assign no path to invalid references and log one WARNING per invalid reference.',
+    )
     def test_missing_invalid_and_valid_references(self):
         with TemporaryDirectory() as folder:
             storage = Path(folder)

@@ -18,6 +18,7 @@ STATUSES = ("PASS", "FAIL", "SKIPPED", "ERROR", "NOT RUN")
 @dataclass(frozen=True)
 class TestCaseSpec:
     test_id: str
+    requirements: list[str]
     node_id: str
     objective: str
     acceptance_criteria: str
@@ -139,8 +140,13 @@ def write_summary(
             label = "Failure details" if result.status in ("FAIL", "ERROR") else "Execution details"
             detail_text = escape("\n\n".join(result.details))
             details = f'<details><summary>{label}</summary><pre>{detail_text}</pre></details>'
+        rq_ids = "".join(
+            f'<span class="rq">{escape(rq)}</span>'
+            for rq in case.requirements
+        ) or '<span class="note">N/A</span>'
         rows.append(
-            f'<tr><td class="testid">{escape(case.test_id)}</td><td>{case.level}</td>'
+            f'<tr id="{escape(case.test_id, quote=True)}"><td class="testid">{escape(case.test_id)}</td><td>{case.level}</td>'
+            f'<td>{rq_ids}</td>'
             f'<td><strong>{escape(case.objective)}</strong>'
             f'<details class="selector"><summary>Pytest selector</summary>'
             f'<code>{escape(case.node_id)}</code></details></td>'
@@ -206,7 +212,8 @@ tbody tr:nth-child(even) {{ background:#fafcfd; }} .total {{ font-weight:700; ba
 .pass {{ background:#dcf4e7;color:#116241; }} .fail {{ background:#fbe2e5;color:#a11c30; }}
 .warn {{ background:#fff0cf;color:#735000; }}
 .note {{ color:#536a7e; font-size:13px; }} a {{ color:#155b91; }}
-.testid {{ white-space:nowrap; font-weight:650; }} .detailed td:nth-child(3) {{ width:20%; }} .detailed td:nth-child(4) {{ width:32%; }}
+.testid {{ white-space:nowrap; font-weight:650; }} .detailed td:nth-child(3) {{ width:9%; }} .detailed td:nth-child(4) {{ width:19%; }} .detailed td:nth-child(5) {{ width:30%; }}
+.rq {{ display:block; white-space:nowrap; }}
 details {{ margin-top:6px; }} summary {{ cursor:pointer; color:#155b91; font-size:12px; }} code,pre {{ overflow-wrap:anywhere; white-space:pre-wrap; }}
 pre {{ background:#f4f6f8; padding:8px; margin:8px 0; font-size:12px; }} .selector code {{ color:#536a7e; font-size:11px; }}
 .issues {{ padding:12px; border:1px solid #ecc9cc; background:#fff5f5; margin-top:14px; border-radius:6px; }}
@@ -231,9 +238,9 @@ pre {{ background:#f4f6f8; padding:8px; margin:8px 0; font-size:12px; }} .select
 </tr></thead><tbody>{"".join(level_rows)}</tbody></table></div>
 <p class="note">PASS requires every selected test to pass, successful pytest execution and complete matching XML results. Missing or skipped tests cannot yield an overall PASS.</p></section>
 <section><h2>3. Detailed Test Results</h2>
-<div class="table-wrap"><table class="detailed"><thead><tr><th>Test ID</th><th>Level</th><th>Test Objective</th><th>Test Steps</th><th>Acceptance Criteria</th><th>Result</th><th>Duration (s)</th></tr></thead>
+<div class="table-wrap"><table class="detailed"><thead><tr><th>Test ID</th><th>Level</th><th>Requirement ID</th><th>Test Objective</th><th>Test Steps</th><th>Acceptance Criteria</th><th>Result</th><th>Duration (s)</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div>
-<p class="note">Objectives and acceptance criteria describe the existing automated assertions. Results and per-test durations come from the latest JUnit XML; this report does not establish formal requirements coverage.</p></section>
+<p class="note">Objectives and acceptance criteria describe the existing automated assertions. Results and per-test durations come from the latest JUnit XML; Requirement IDs are read directly from the test case metadata. N/A indicates a reviewed test with no applicable RQ link; technical or structural tests need not map to a requirement. Mapping does not establish full requirement verification.</p></section>
 </main></body></html>"""
     summary_path.write_text(html, encoding="utf-8")
     print(f"{suite_name} summary ({overall}): {summary_path}")
@@ -249,6 +256,8 @@ def execute_suite(
     report_title: str,
     *,
     selectors: list[str] | None = None,
+    pytest_command: list[str] | None = None,
+    environment: dict[str, str] | None = None,
 ) -> int:
     """Execute a reviewed manifest or a complete level and publish current results."""
     node_ids = [case.node_id for case in cases]
@@ -256,7 +265,7 @@ def execute_suite(
             or len({case.test_id for case in cases}) != len(cases)):
         print("Invalid test manifest: test IDs and selectors must be unique.", file=sys.stderr)
         return 1
-    environment = os.environ.copy()
+    environment = os.environ.copy() if environment is None else environment.copy()
     environment["DASHBOARD_LOG_DIR"] = str(project_root / "tests" / "test_report" / "logs")
     report_dir = project_root / "tests" / "test_report" / report_level
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -270,7 +279,7 @@ def execute_suite(
     issues = []
     try:
         exit_code = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", f"--junitxml={report_path}", *(selectors if selectors is not None else node_ids)],
+            [*(pytest_command or [sys.executable, "-m", "pytest"]), "-q", f"--junitxml={report_path}", *(selectors if selectors is not None else node_ids)],
             cwd=project_root,
             env=environment,
             check=False,

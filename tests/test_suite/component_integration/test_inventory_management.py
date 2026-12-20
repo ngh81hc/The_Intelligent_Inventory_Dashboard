@@ -4,6 +4,7 @@ Use a small independent fixture and the real aging logic. The repository
 boundary is simulated so results do not depend on live demo data.
 """
 
+import pytest
 from copy import deepcopy
 from datetime import date
 import unittest
@@ -35,6 +36,12 @@ class TestInventoryManagement(unittest.TestCase):
         ):
             return get_inventory(reference_date=REFERENCE_DATE, **filters)
 
+    @pytest.mark.test_case(
+        id='CIT-005',
+        requirements=('RQ-1-2', 'RQ-2-2', 'RQ-2-3', 'RQ-3-4'),
+        objective='Enrich inventory records by VIN',
+        acceptance_criteria='All three VINs are returned, original vehicle fields remain unchanged and stock ages/statuses are 91/aging, 90/non-aging and 0/non-aging.',
+    )
     def test_inventory_enriches_all_records_by_vin(self):
         result = self.load_inventory()
         by_vin = {vehicle["vin"]: vehicle for vehicle in result}
@@ -47,6 +54,12 @@ class TestInventoryManagement(unittest.TestCase):
                 )
                 self.assertEqual((current["stock_age"], current["is_aging"]), (age, aging))
 
+    @pytest.mark.test_case(
+        id='CIT-006',
+        requirements=('RQ-1-1', 'RQ-2-2', 'RQ-3-4'),
+        objective='Filter inventory by make and model separately',
+        acceptance_criteria='Filtering Toyota returns VIN-A and VIN-B; filtering Qashqai returns VIN-C.',
+    )
     def test_make_and_model_filters_individually(self):
         cases = [
             ({"make": "Toyota"}, {"VIN-A", "VIN-B"}),
@@ -58,6 +71,12 @@ class TestInventoryManagement(unittest.TestCase):
                     {vehicle["vin"] for vehicle in self.load_inventory(**filters)}, expected
                 )
 
+    @pytest.mark.test_case(
+        id='CIT-007',
+        requirements=('RQ-1-1', 'RQ-2-2', 'RQ-3-4'),
+        objective='Apply stock-age filter boundaries',
+        acceptance_criteria='Inclusive minimum and maximum filters return the exact expected VIN sets, including vehicles at the 90-day boundary.',
+    )
     def test_stock_age_filters_include_boundaries(self):
         cases = [
             ({"min_age": 91}, {"VIN-A"}),
@@ -71,10 +90,22 @@ class TestInventoryManagement(unittest.TestCase):
                     {vehicle["vin"] for vehicle in self.load_inventory(**filters)}, expected
                 )
 
+    @pytest.mark.test_case(
+        id='CIT-008',
+        requirements=('RQ-1-1', 'RQ-2-2', 'RQ-3-4'),
+        objective='Combine inventory filters',
+        acceptance_criteria='The combined Toyota, Corolla and maximum 90-day filters return only VIN-B.',
+    )
     def test_multiple_filters_are_combined(self):
         result = self.load_inventory(make="Toyota", model="Corolla", max_age=90)
         self.assertEqual([vehicle["vin"] for vehicle in result], ["VIN-B"])
 
+    @pytest.mark.test_case(
+        id='CIT-009',
+        requirements=('RQ-2-2', 'RQ-3-4'),
+        objective='Handle empty and unmatched inventory',
+        acceptance_criteria='An unknown make and empty source records both return an empty list.',
+    )
     def test_no_match_and_empty_inventory(self):
         self.assertEqual(self.load_inventory(make="Unknown"), [])
         self.assertEqual(self.load_inventory(records=[]), [])

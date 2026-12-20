@@ -3,6 +3,7 @@
 Actual component APIs and tracing execute. Other architecture components are
 replaced by controlled fakes; real cross-component integration belongs to CIT.
 """
+import pytest
 from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
@@ -15,6 +16,12 @@ from tests.test_suite._observability_helpers import OperationTracingCase
 
 
 class TestAgingComponent(OperationTracingCase):
+    @pytest.mark.test_case(
+        id='CT-018',
+        requirements=('RQ-1-2', 'RQ-2-3', 'RQ-5-3', 'RQ-5-6'),
+        objective='Classify inventory as a batch',
+        acceptance_criteria='Return correct ages and aging flags for 0, 89, 90 and 91 days; preserve VIN and input records; complete the trace for four records.',
+    )
     def test_batch_contract_preserves_input_and_vin(self):
         reference = date(2026, 12, 18)
         vehicles = [
@@ -33,6 +40,12 @@ class TestAgingComponent(OperationTracingCase):
         self.assertEqual(vehicles, original)
         self.assert_trace("DF-01", ("aging.analyze",), 4)
 
+    @pytest.mark.test_case(
+        id='CT-019',
+        requirements=('RQ-1-2', 'RQ-2-3', 'RQ-2-12', 'RQ-5-3', 'RQ-5-4', 'RQ-5-6'),
+        objective='Recalculate aging on demand',
+        acceptance_criteria='The same VIN becomes aging when its age changes from 90 to 91 days; each call has its own CID.',
+    )
     def test_recalculation_has_independent_traces(self):
         records = [{"vin": "CT-A", "arrival_date": "2026-09-19"}]
         first = aging.analyze_aging(records, date(2026, 12, 18))
@@ -45,6 +58,12 @@ class TestAgingComponent(OperationTracingCase):
         self.assert_trace("DF-01", ("aging.analyze",), 1)
         self.assertNotEqual(cid, self.completed()[0]["correlation_id"])
 
+    @pytest.mark.test_case(
+        id='CT-020',
+        requirements=('RQ-2-3', 'RQ-5-3', 'RQ-5-6'),
+        objective='Handle invalid arrival date and recover',
+        acceptance_criteria='Raise ValueError, log a failed operation and reset trace context; subsequent empty analysis succeeds with zero records.',
+    )
     def test_invalid_date_fails_without_leaking_context(self):
         with self.assertRaises(ValueError):
             aging.analyze_aging([{"vin": "CT-A", "arrival_date": "not-a-date"}],
@@ -77,6 +96,12 @@ class TestInventoryComponent(OperationTracingCase):
             {"vin": "CT-A", "stock_age": 91, "is_aging": True},
         ]
 
+    @pytest.mark.test_case(
+        id='CT-021',
+        requirements=('RQ-2-2', 'RQ-3-4', 'RQ-5-3', 'RQ-5-6'),
+        objective='Merge aging results by VIN',
+        acceptance_criteria='Pass VIN and arrival date to aging once; preserve all source records, merge reordered results correctly and log three processed vehicles.',
+    )
     def test_merge_contract_with_duplicate_model_and_reordered_ages(self):
         original = deepcopy(self.vehicles)
         with patch.object(inventory, "get_vehicles", return_value=self.vehicles) as read, \
@@ -92,6 +117,12 @@ class TestInventoryComponent(OperationTracingCase):
         self.assertEqual(self.vehicles, original)
         self.assert_trace("DF-01", ("inventory.process",), 3)
 
+    @pytest.mark.test_case(
+        id='CT-022',
+        requirements=('RQ-2-2', 'RQ-3-4', 'RQ-5-2', 'RQ-5-4', 'RQ-5-6'),
+        objective='Separate filtered inventory and overall KPIs',
+        acceptance_criteria='Return only the expected aging Toyota Camry; overall KPIs still describe three vehicles; operation counts and independent CIDs match.',
+    )
     def test_filters_and_overall_summary_are_independent(self):
         with patch.object(inventory, "get_vehicles", return_value=self.vehicles) as read, \
              patch.object(inventory, "analyze_aging", return_value=self.ages) as analyze:
@@ -110,6 +141,12 @@ class TestInventoryComponent(OperationTracingCase):
         self.assertTrue(all(e["outcome"] == "success" for e in completed))
         self.assertEqual(len({e["correlation_id"] for e in completed}), 3)
 
+    @pytest.mark.test_case(
+        id='CT-023',
+        requirements=('RQ-2-2', 'RQ-3-4', 'RQ-5-3', 'RQ-5-6'),
+        objective='Handle empty or unmatched inventory',
+        acceptance_criteria='Both requests return an empty list and complete successfully with RecordCount=0.',
+    )
     def test_empty_and_unmatched_results_are_successful_zero_count(self):
         with patch.object(inventory, "get_vehicles", return_value=self.vehicles), \
              patch.object(inventory, "analyze_aging", return_value=self.ages):
@@ -122,6 +159,12 @@ class TestInventoryComponent(OperationTracingCase):
             self.assertEqual(inventory.get_inventory(reference_date=self.reference), [])
         self.assert_trace("DF-01", ("inventory.process",), 0)
 
+    @pytest.mark.test_case(
+        id='CT-024',
+        requirements=('RQ-2-2', 'RQ-3-4', 'RQ-5-3', 'RQ-5-6'),
+        objective='Report inventory repository failure',
+        acceptance_criteria='Propagate OSError, do not invoke aging, record failure; subsequent valid request returns three records.',
+    )
     def test_repository_failure_is_reported_and_can_recover(self):
         with patch.object(inventory, "get_vehicles", side_effect=OSError("unavailable")), \
              patch.object(inventory, "analyze_aging") as analyze:
@@ -159,6 +202,12 @@ class TestActionComponent(OperationTracingCase):
         self.records[record["vin"]] = deepcopy(record)
         return deepcopy(record)
 
+    @pytest.mark.test_case(
+        id='CT-025',
+        requirements=('RQ-2-4', 'RQ-3-3', 'RQ-3-7', 'RQ-5-6'),
+        objective='Manage action lifecycle by VIN',
+        acceptance_criteria='Create and update actions, save explicit blank, preserve other VIN and retrieve exact matching records; completed operations succeed.',
+    )
     def test_create_update_blank_and_retrieve_by_vin(self):
         first = actions.save_action("CT-A", "Promote vehicle")
         second = actions.save_action("CT-B", "Reduce price")
@@ -173,6 +222,12 @@ class TestActionComponent(OperationTracingCase):
         self.assertEqual(len(self.records), 2)
         self.assertTrue(all(e["outcome"] == "success" for e in self.completed()))
 
+    @pytest.mark.test_case(
+        id='CT-026',
+        requirements=('RQ-2-4', 'RQ-3-3', 'RQ-5-3', 'RQ-5-6'),
+        objective='Normalize action input and timestamp',
+        acceptance_criteria='Trim VIN/action text, record a UTC timestamp within execution time, persist the exact record once and trace success.',
+    )
     def test_normalizes_input_and_records_utc_timestamp(self):
         before = datetime.now(timezone.utc).replace(microsecond=0)
         result = actions.save_action("  CT-A  ", "  Promote vehicle  ")
@@ -188,6 +243,12 @@ class TestActionComponent(OperationTracingCase):
         self.persist.assert_called_once_with(record)
         self.assert_trace("DF-02.2", ("actions.validate_and_save",), 1)
 
+    @pytest.mark.test_case(
+        id='CT-027',
+        requirements=('RQ-2-4', 'RQ-3-3', 'RQ-5-3', 'RQ-5-6'),
+        objective='Reject invalid action input without changing saved state',
+        acceptance_criteria='Reject empty VIN, None and whitespace-only actions; do not call persistence, preserve previous record and report three failures with zero affected records.',
+    )
     def test_rejected_action_preserves_previously_saved_record(self):
         self.assertTrue(actions.save_action("CT-A", "Promote vehicle")["success"])
         self.capture.entries.clear()
@@ -206,6 +267,12 @@ class TestActionComponent(OperationTracingCase):
                             for e in self.completed()))
         self.assertIsNone(obs._CONTEXT.get())
 
+    @pytest.mark.test_case(
+        id='CT-028',
+        requirements=('RQ-2-4', 'RQ-3-3', 'RQ-5-3', 'RQ-5-6'),
+        objective='Handle action save failure and retry',
+        acceptance_criteria='Failed write returns failure and no record, preserves previous state and logs failure; subsequent successful save updates the action.',
+    )
     def test_failed_persistence_preserves_state_and_recovers(self):
         self.assertTrue(actions.save_action("CT-A", "Promote vehicle")["success"])
         self.capture.entries.clear()
@@ -222,6 +289,12 @@ class TestActionComponent(OperationTracingCase):
         self.assertEqual(self.records["CT-A"]["proposed_action"], "Reduce price")
         self.assert_trace("DF-02.2", ("actions.validate_and_save",), 1)
 
+    @pytest.mark.test_case(
+        id='CT-029',
+        requirements=('RQ-2-4', 'RQ-3-7', 'RQ-5-3', 'RQ-5-6'),
+        objective='Report action retrieval failure',
+        acceptance_criteria='Propagate OSError and report DF-02.1 operation failure with zero returned records.',
+    )
     def test_retrieval_failure_does_not_return_false_success(self):
         self.read.side_effect = OSError("mock unavailable")
         with self.assertRaises(OSError):
