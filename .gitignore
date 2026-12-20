@@ -21,3 +21,6 @@ Thumbs.db
 # Generated local observability logs
 /logs/
 /tests/logs/
+
+# Generated unit-test coverage reports
+/tests/coverage/

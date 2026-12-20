@@ -6,7 +6,7 @@
 | System Design baseline | V1.2 |
 | UI baseline | Revision 15 |
 | Review date | 2026-12-20 |
-| State | Test restructuring complete; regression passed; unit-test expansion pending |
+| State | Unit Test expansion implemented; structural results recorded; Windows and human review pending |
 
 ## 1. Strategy
 
@@ -17,7 +17,7 @@ Define and review test scenarios against approved requirements. Automate stable 
 | Phase | Focus |
 | --- | --- |
 | During development | Maintain stable, requirement-based core regression tests. |
-| Feature freeze (current phase) | Maintain the reorganized test levels and dedicated regression runner. Complete and review the Unit Test suite first. |
+| Feature freeze (current phase) | Maintain the reorganized test levels and dedicated regression runner. Review the expanded Unit Test suite and its structural coverage first. |
 | Subsequent verification | Review component, component integration and UI test coverage. Map requirements to test cases and close identified gaps. |
 | Before release | Complete browser-based system tests, review requirement traceability, and execute final regression on Windows. |
 
@@ -30,7 +30,11 @@ tests/
 ├── component_integration/
 ├── ui/
 ├── system/
-├── logs/                  # Generated during regression execution; excluded from Git
+├── logs/                  # Generated during test execution; excluded from Git
+├── coverage/              # Generated Unit Test coverage; excluded from Git
+├── run_unit.py             # Unit Test runner and C0/C1 coverage reports
+├── MC_DC_ANALYSIS.md       # Manual decision-pair analysis
+├── UNIT_TEST_REPORT.md     # Recorded UT evidence
 ├── _observability_helpers.py # Shared logging capture fixture
 ├── run_regression.py      # Executable regression test-suite manifest
 └── TEST_STRATEGY.md
@@ -46,7 +50,7 @@ tests/
 
 The distinction between Unit Test and Component Test is an agreed project convention based on the degree of isolation. Regression is an execution purpose, not a separate test level.
 
-## 3. Current automated baseline
+## 3. Original regression baseline (preserved)
 
 The original source baseline contained 71 automated test methods across ten files. Restructuring has preserved all 71 test methods and their test intent, without adding or removing any cases. Only the file locations, application fixture paths and shared test helper organization have changed.
 
@@ -95,6 +99,25 @@ The original source baseline contained 71 automated test methods across ten file
 
 Subtests exercise additional cases within test methods and are not added to the 71-method count. These results do not establish complete requirement coverage or completion of formal System Testing.
 
+### Expanded Unit Test baseline
+
+| Test level | Collected automated cases |
+| --- | ---: |
+| Unit | 171 (17 original + 154 new collected cases, including parameterizations) |
+| Component | 17 |
+| Component integration | 15 |
+| UI | 22 |
+| System | 0 |
+| **Total** | **225** |
+
+Combined test discovery was also verified: 225 passed, 62 subtests passed. The original regression case selection is deliberately unchanged at 71.
+The expanded Unit Test suite is executed separately; after human review,
+select the most appropriate new UT cases for permanent core regression.
+The uploaded archive contained duplicate pre-restructuring test files.
+They have been removed from this patch's test tree after verifying that
+all 71 methods were preserved in the level-specific files (only five
+application fixture paths differ from the older copies).
+
 ## 4. Regression execution
 
 `tests/run_regression.py` acts as an executable test-suite manifest. It contains an explicit list of individual pytest node IDs and invokes pytest with that selection. It returns the test runner's exit code, so execution failures can be detected.
@@ -106,8 +129,7 @@ Commands from the project root, using the activated Python environment:
 | Purpose | Command |
 | --- | --- |
 | Execute the selected automated regression suite | `python tests/run_regression.py` |
-| Execute all discovered automated tests | `python -m pytest -v` |
-| Execute Unit Tests only | `python -m pytest tests/unit -v` |
+| Execute Unit Tests with C0/C1 coverage | `python tests/run_unit.py` |
 | Execute Component Tests only | `python -m pytest tests/component -v` |
 | Execute Component Integration Tests only | `python -m pytest tests/component_integration -v` |
 | Execute UI Tests only | `python -m pytest tests/ui -v` |
@@ -121,10 +143,10 @@ Manual system tests are executed and recorded separately and are not claimed as 
 | Area | Approach |
 | --- | --- |
 | Application runtime logs | Continue writing to the existing `logs/` directory. |
-| Regression test logs | The regression runner sets `DASHBOARD_LOG_DIR` to `tests/logs/` in the pytest subprocess before application logging is initialized. Preserve the existing log format, rotation and retention behavior. |
+| Regression test logs | Both dedicated runners set `DASHBOARD_LOG_DIR` to `tests/logs/` in the pytest subprocess before application logging is initialized. Preserve the existing log format, rotation and retention behavior. |
 | Git exclusions | Exclude both runtime logs and generated test logs from the repository. |
 | Mock data | Use deterministic synthetic records, fixed reference dates, and temporary JSON stores for persistence tests. Do not overwrite the demonstration inventory or proposed-action data. |
-| Test configuration | Test-log isolation is implemented through the regression runner. A shared `conftest.py` is deferred. |
+| Test configuration | Test-log isolation is implemented through both dedicated runners. A shared `conftest.py` is deferred. |
 
 Direct pytest execution bypasses runner-level logging configuration. On Windows CMD, use these commands to isolate a direct test run (including level-specific execution):
 
@@ -134,7 +156,7 @@ python -m pytest tests/unit -v
 set "DASHBOARD_LOG_DIR="
 ```
 
-Use the regression runner for routine isolated regression. Clear the environment variable before starting the application in that same CMD session. The configured directory is used by both the log handler and retention worker. The isolated regression verification confirmed that runtime log files and their retention were unaffected.
+Use the dedicated runners for routine isolated regression and unit execution. Direct level-specific commands for other levels are temporary until their dedicated runners are implemented. Clear the environment variable before starting the application in that same CMD session. The configured directory is used by both the log handler and retention worker. The isolated regression verification confirmed that runtime log files and their retention were unaffected.
 
 Dataset integrity checks for the 40 stock units, 25 distinct make/model combinations, 15 repeated models and 2–4 units per make are specific to the approved mock dataset; they are not general inventory requirements.
 
@@ -145,7 +167,7 @@ Dataset integrity checks for the 40 stock units, 25 distinct make/model combinat
 | 1 | Establish and review the existing regression baseline. | Existing test inventory and latest result are recorded. | Complete |
 | 2 | Classify and restructure tests by test level. | All 71 existing methods are retained; moved files have correct imports and fixture paths, and no test intent or expected result is changed solely because of restructuring. | Complete |
 | 3 | Implement the regression manifest and isolate test logs. | Runner collects all existing regression methods and passes with no unintended skips. Application data and runtime logs remain unchanged. | Complete |
-| 4 | Complete the Unit Test suite first. | Review units across relevant components, map approved requirements and testable contracts, and add missing positive, boundary, negative and failure-path cases. Review expected results and rerun regression. | Pending |
+| 4 | Complete the Unit Test suite first. | Review units across relevant components, map approved requirements and testable contracts, and add missing positive, boundary, negative and failure-path cases. Review expected results, measure C0/C1, document MC/DC pairs and rerun regression. | Implemented; review pending |
 | 5 | Review and extend component, component integration and UI tests. | Verify interfaces, data flow, persistence and UI interactions; close approved coverage gaps and include relevant tests in regression. | Pending |
 | 6 | Complete System Test and traceability review. | Verify end-to-end scenarios in the target Windows browser, record results and outstanding issues, reconcile requirement coverage, and rerun regression before submission. | Pending |
 
@@ -373,3 +395,25 @@ viewports. Final review on the user's Windows environment remains required.
 ### Test restructuring and isolated regression execution
 
 The human reviewer proposed separating test cases by level and maintaining an explicit executable regression manifest. After independent AI cross-review identified contamination of runtime logs by AppTest, the reviewer approved a separate test-log directory and deferred a shared conftest.py. The AI preserved all existing test method bodies (apart from fixture paths required by relocation), grouped them into the agreed levels, and created a subprocess-based runner with a test-specific environment variable. The normal application log path and retention configuration remain unchanged. The 71-test regression passed and seeded runtime logs and mock data remained unchanged. Unit Test expansion and formal System Test design are the next activities.
+
+
+## 7. Unit Test structural coverage
+
+| Metric | Target / approach | Verified result |
+| --- | --- | --- |
+| C0 (statement coverage) | Exercise every executable Python statement/line in application modules. | 687/687 = 100% |
+| C1 (branch coverage) | Exercise every measurable source-line branch opportunity. | 174/174 = 100% |
+| MC/DC | Review independent condition-pair evidence for compound decisions. Use masking where guard-controlled conditions are not evaluated; document infeasible evaluations. | 22 compound decisions manually analyzed; one locally infeasible condition. No tool-measured MC/DC percentage claimed. |
+
+Install `requirements-test.txt` and execute `python tests/run_unit.py`.
+The runner runs only UT, sets the test log directory, and generates separate
+coverage percentages plus HTML/JSON under `tests/coverage/`. See
+`UNIT_TEST_REPORT.md` for the recorded baseline and `MC_DC_ANALYSIS.md`
+for test-pair evidence. Test counts and coverage are reported independently;
+the runner propagates test/report execution failures, while coverage
+thresholds are review targets rather than a hard-coded release gate.
+
+C0/C1 targets have been met in the local Linux verification environment.
+Structural coverage does not replace test-oracle review, requirement
+traceability, integration/system testing or resolution of Code Review findings.
+MC/DC is a structural evidence activity, not a claim of certification.

@@ -8,7 +8,7 @@ A Streamlit dashboard designed to help dealership managers monitor vehicle inven
 Sample inventory:
 
 - Contains 40 stock units with unique VINs, 25 distinct make/model combinations, and 25 unique illustrative model images across 12 makes.
-- Each make has 2–4 units, and 15 models models have a second stock unit with its own VIN, price and arrival date.
+- Each make has 2–4 units, and 15 models have a second stock unit with its own VIN, price and arrival date.
 - The dataset is static and reproducible rather than randomized on each refresh. Stock age is calculated on demand.
 
 ## Key Features
@@ -22,60 +22,88 @@ Sample inventory:
 - Lightweight logging, metrics and correlation-based tracing.
 - Automated regression testing.
 
-## Setup & Execution (Windows)
+## Setup & Execution
 
 ### Prerequisites
 
 | Software / Technology | Version | Purpose |
 | --- | --- | --- |
-| Windows | Windows 10 / 11 | Operating environment |
+| Operating system | Windows 10 / 11, macOS, or Linux | Operating environment |
 | Python | 3.12.x (recommended; automated tests verified with 3.12.16) | Application runtime |
 | pip | Bundled with Python | Dependency management |
 | Streamlit | >= 1.68.0, < 2.0 | Web application framework |
-| pytest | Version not pinned in requirements.txt | Automated test execution |
+| pytest | >= 9.0.0, < 10.0 | Automated test execution |
 | Web browser | Modern browser | Dashboard access |
 
-Visual Studio Code and Git are optional development tools and are not required to execute the application.
+Visual Studio Code and Git are optional development tools and are not required to execute the application. No external database, backend server, Node.js, or additional monitoring infrastructure is required. Dependencies are installed from `requirements.txt`. Coverage.py is an additional test dependency installed from `requirements-test.txt`.
 
-No external database, backend server, Node.js, or additional monitoring infrastructure is required. Streamlit and pytest are installed from requirements.txt; no separate installation is needed.
+Python 3.12 is the recommended runtime. Local automated verification was performed on Linux; platform-specific launchers and other environments should be verified locally.
 
-### Environment Setup
+### Environment Setup — Windows (Command Prompt)
 
-Open Command Prompt (CMD) in the project root, where app.py and requirements.txt are located. Verify the Python installation:
+Open Command Prompt (CMD) in the project root, where `app.py` and `requirements.txt` are located. Create the virtual environment once if it does not already exist:
 
 ```cmd
 python --version
-```
-
-Create a Python virtual environment if one has not already been set up:
-
-```cmd
 python -m venv .venv
 ```
 
-Activate the environment:
+Install the required dependencies into the project environment:
 
 ```cmd
-.venv\Scripts\activate.bat
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+This command uses the project's Python interpreter directly, so manual activation is not required.
+
+### Environment Setup — macOS / Linux (Terminal)
+
+Open a terminal in the project root. Create the virtual environment once if it does not already exist:
+
+```bash
+python3 --version
+python3 -m venv .venv
 ```
 
 Install the required dependencies:
 
-```cmd
-python -m pip install -r requirements.txt
+```bash
+.venv/bin/python -m pip install -r requirements.txt
 ```
 
-Use the same Python environment for installation, application execution and testing.
+On Linux distributions that do not include virtual environment support, install the appropriate Python venv package for the distribution before creating `.venv`.
 
-### Application Execution
+On both platforms, use the same project environment for installation, application execution and testing. If Python has been moved or upgraded and the virtual environment no longer works, recreate the environment and reinstall its dependencies.
 
-Start the application:
+### Application Execution — Windows
+
+From the project root:
 
 ```cmd
-python -m streamlit run app.py
+run_app.bat
 ```
 
-Access the dashboard at:
+The launcher checks for the project's `.venv`. If the project environment is already active, it reuses it; otherwise, it activates it automatically for the launch. It always runs the project's Python interpreter, even when another environment was active previously. A missing or incomplete virtual environment results in an explicit setup message rather than silently using global Python. The launchers do not create the environment or install dependencies automatically.
+
+For troubleshooting or automation, the equivalent direct command is:
+
+```cmd
+.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+### Application Execution — macOS / Linux
+
+From the project root:
+
+```bash
+.venv/bin/python -m streamlit run app.py
+```
+
+The Python interpreter can be invoked directly without activating the virtual environment. Alternatively, activate it using `source .venv/bin/activate` before running the usual `python -m streamlit run app.py` command.
+
+### Dashboard access
+
+Open the dashboard in a browser:
 
 ```text
 http://localhost:8501
@@ -199,18 +227,64 @@ unnecessary. Tracing is local rather than distributed.
 | Retention | Delete eligible files when their last modification time is strictly more than seven days old. |
 | Cleanup schedule | At application startup and hourly while running, including idle periods. |
 
-## Run tests
+## Run Tests
 
-Run the selected core regression suite from the project root:
+Execute the dedicated runners from the project root. Both runners isolate test logs in `tests/logs/` (excluded from Git), independently of the application runtime logs in `logs/`.
+
+### Test Dependencies
+
+Install the additional test dependencies once into the existing project environment.
+
+**Windows (CMD)**
 
 ```cmd
-python tests/run_regression.py
+.venv\Scripts\python.exe -m pip install -r requirements-test.txt
 ```
 
-The executable regression manifest lists test cases explicitly across Unit,
-Component, Component Integration and UI levels. It routes application logs
-generated by the test run to `tests/logs/`, independently of runtime logs
-in `logs/`. Both directories are excluded from Git.
+**macOS / Linux (Terminal)**
+
+```bash
+.venv/bin/python -m pip install -r requirements-test.txt
+```
+
+`requirements-test.txt` includes the existing application requirements and Coverage.py (>=7.18.0, <8.0). No new application runtime dependency is required.
+
+### Test Execution
+
+| Test suite | Windows (CMD) | macOS / Linux |
+| --- | --- | --- |
+| Unit Test + C0/C1 coverage | `tests\run_unit.bat` | `.venv/bin/python tests/run_unit.py` |
+| Core Regression | `tests\run_regression.bat` | `.venv/bin/python tests/run_regression.py` |
+
+The Windows batch files check for and activate the project's virtual environment only when needed, then call the existing Python runners. The working directory is resolved relative to the launcher, so paths remain correct even if launched from another directory. Test results and exit codes are preserved. Run the launchers from an open Command Prompt to retain the terminal output for review.
+
+The Python runners also remain available on Windows without activation:
+
+```cmd
+.venv\Scripts\python.exe tests/run_unit.py
+.venv\Scripts\python.exe tests/run_regression.py
+```
+
+If the project environment is already active, the original commands `python tests/run_unit.py` and `python tests/run_regression.py` work on all platforms.
+
+### Unit Test Coverage and Reporting
+
+The Unit Test runner executes only `tests/unit/`, measures the application Python source with branch measurement enabled, and prints separate C0 (executable statement/line) and C1 (branch) percentages for each module and the total.
+
+| Generated artifact | Purpose |
+| --- | --- |
+| `tests/coverage/html/index.html` | Interactive HTML report, including uncovered lines and branches. |
+| `tests/coverage/coverage.json` | Machine-readable statement and branch coverage counts. |
+
+Open the HTML report in a browser after a successful UT execution. Generated coverage reports are excluded from Git. MC/DC decision-pair evidence requires a separate manual analysis; Coverage.py does not measure MC/DC. Refer to the test strategy for the testing approach and coverage criteria.
+
+Latest local verification: **171 Unit Test cases passed (13 subtests)**, with C0 = 687/687 (100%) and C1 = 174/174 (100%) across the eight executable application modules. The result was obtained on Linux using Python 3.12.16, Streamlit 1.68.0, pytest 9.2.0 and Coverage.py 7.18.0. Structural coverage alone is not proof that the code is defect-free, and is not formal MC/DC or requirement coverage.
+
+### Core Regression
+
+The executable regression manifest explicitly selects 71 approved tests across Unit, Component, Component Integration and UI levels. The latest recorded baseline was **71 passed (62 subtests)**. Newly added UT cases are executed through the unit runner; add selected cases to the explicit regression manifest after review. Run both runners before release.
+
+Test strategy, test levels and coverage criteria are documented in `tests/TEST_STRATEGY.md`.
 
 ## GenAI Collaboration
 
