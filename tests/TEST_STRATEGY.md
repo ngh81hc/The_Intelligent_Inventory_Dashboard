@@ -8,7 +8,7 @@
 | Review date | 2026-12-20 |
 | State | All dedicated automated levels and Core Regression executed |
 
-For environment setup and execution commands, refer to [README — Run Tests](../README.md#run-tests).
+For environment setup and execution commands, refer to [README](../README.md).
 
 ## 1. Test Strategy
 
