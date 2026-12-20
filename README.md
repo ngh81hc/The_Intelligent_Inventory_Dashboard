@@ -1,7 +1,7 @@
 # Intelligent Inventory Dashboard — Frontend Implementation  
 Architecture design baseline: V5.5
 
-## Overview
+## 1. Overview
 
 A Streamlit dashboard designed to help dealership managers monitor vehicle inventory, identify aging stock and manage proposed actions (UI Revision 15). The backend is mocked using local JSON data; vehicle inventory is read from local storage, and proposed actions are persisted locally by VIN.
 
@@ -11,7 +11,7 @@ Sample inventory:
 - Each make has 2–4 units, and 15 models have a second stock unit with its own VIN, price and arrival date.
 - The dataset is static and reproducible rather than randomized on each refresh. Stock age is calculated on demand.
 
-## Key Features
+## 2. Key Features
 
 - Vehicle inventory visualization with representative, AI-generated model images.
 - Inventory filtering by make, model and stock age.
@@ -21,7 +21,7 @@ Sample inventory:
 - Action selection, saving and cancellation; an explicit blank action represents no proposed action.
 - Lightweight logging, metrics and correlation-based tracing.
 
-## Setup & Execution
+## 3. Setup & Execution
 
 ### Prerequisites
 
@@ -161,7 +161,7 @@ All Tests runs UT, CT, CIT, UI and ST in sequence, continuing after a failed lev
 
 For test scope, coverage criteria, regression selection, report locations and release verification, see [Test Strategy](tests/TEST_STRATEGY.md).
 
-## Observability
+## 4. Observability
 
 The implementation follows the System Design's lightweight observability strategy. Python's standard library provides application logging, operation
 metrics and correlation-based tracing without introducing new infrastructure, external services or architectural layers.
@@ -243,7 +243,7 @@ The UI callbacks capture what the dealer actually selected, not just which compo
 | Retention | Delete eligible files when their last modification time is strictly more than seven days old. |
 | Cleanup schedule | At application startup and hourly while running, including idle periods. |
 
-## GenAI Collaboration
+## 5. GenAI Collaboration
 
 The collaboration approach and GenAI utilization techniques are described in **System Design Document V1.2, Section 6 — GenAI Collaboration in Design Phase**.
 
