@@ -76,7 +76,7 @@ tests/
 ```
 
 | Test level | Collected cases | Core regression selection |
-| --- | ---: | ---: | --- |
+| --- | ---: | ---: |
 | UT | 173 | 17 |
 | CT | 37 | 17 |
 | CIT | 22 | 15 |
