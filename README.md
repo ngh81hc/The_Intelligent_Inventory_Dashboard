@@ -20,7 +20,6 @@ Sample inventory:
 - Proposed action creation, editing and local persistence for aging vehicles only.
 - Action selection, saving and cancellation; an explicit blank action represents no proposed action.
 - Lightweight logging, metrics and correlation-based tracing.
-- Automated regression testing.
 
 ## Setup & Execution
 
@@ -37,9 +36,9 @@ Sample inventory:
 
 Visual Studio Code and Git are optional development tools and are not required to execute the application. No external database, backend server, Node.js, or additional monitoring infrastructure is required. Dependencies are installed from `requirements.txt`. Coverage.py is an additional test dependency installed from `tests/requirements-test.txt`.
 
-Python 3.12 is the recommended runtime. Local automated verification was performed on Linux; platform-specific launchers and other environments should be verified locally.
+### For Windows
 
-### Environment Setup — Windows (Command Prompt)
+#### Set up Environment
 
 Open Command Prompt (CMD) in the project root, where `app.py` and `requirements.txt` are located. Create the virtual environment once if it does not already exist:
 
@@ -56,7 +55,46 @@ Install the required dependencies into the project environment:
 
 This command uses the project's Python interpreter directly, so manual activation is not required.
 
-### Environment Setup — macOS / Linux (Terminal)
+#### Application Execution
+
+From the project root:
+
+```cmd
+run_app.bat
+```
+
+The launcher checks whether the `VIRTUAL_ENV` marker points to this project's `.venv`. If it already matches, activation is skipped; otherwise calls the project's activation script and checks the marker again.
+
+The equivalent direct command is:
+
+```cmd
+.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+#### Run Tests
+
+Complete the application environment setup first. From the project root, install the additional test dependencies once:
+
+```cmd
+.venv\Scripts\python.exe -m pip install -r tests/requirements-test.txt
+```
+
+From the project root, run `tests\run_tests.bat` , it selects the project virtual environment, presents the menu, and returns to the menu after each execution. Choose 0 to exit.
+
+| Menu | Test suite | Direct command (active environment, project root) |
+| --- | --- | --- |
+| 1 | All test levels (excluding Core Regression) | `python -m tests.runners.run_all` |
+| 2 | Unit Test + coverage | `python -m tests.runners.run_unit` |
+| 3 | Component Test | `python -m tests.runners.run_component` |
+| 4 | Component Integration Test | `python -m tests.runners.run_cit` |
+| 5 | UI Test | `python -m tests.runners.run_ui` |
+| 6 | System Test | `python -m tests.runners.run_system` |
+| 7 | Core Regression | `python -m tests.runners.run_regression` |
+| 0 | Exit | — |
+
+### For macOS / Linux (Terminal)
+
+#### Set up Environment
 
 Open a terminal in the project root. Create the virtual environment once if it does not already exist:
 
@@ -73,25 +111,7 @@ Install the required dependencies:
 
 On Linux distributions that do not include virtual environment support, install the appropriate Python venv package for the distribution before creating `.venv`.
 
-On both platforms, use the same project environment for installation, application execution and testing. If Python has been moved or upgraded and the virtual environment no longer works, recreate the environment and reinstall its dependencies.
-
-### Application Execution — Windows
-
-From the project root:
-
-```cmd
-run_app.bat
-```
-
-The launcher checks whether the `VIRTUAL_ENV` marker points to this project's `.venv`. If it already matches, activation is skipped; otherwise, the launcher calls the project's activation script and checks the marker again. It then runs the project's Python interpreter with `--version` to confirm that it can start and uses that same explicit interpreter to execute the application. A missing or incomplete environment, failed activation or failed interpreter check produces an explicit error and a nonzero exit code; the application is not started. When launched from an existing Command Prompt, successful activation remains active in that session after execution, so subsequent commands can reuse it. The launchers use standard CMD commands only and do not create the environment or install dependencies automatically.
-
-For troubleshooting or automation, the equivalent direct command is:
-
-```cmd
-.venv\Scripts\python.exe -m streamlit run app.py
-```
-
-### Application Execution — macOS / Linux
+#### Application Execution
 
 From the project root:
 
@@ -101,7 +121,29 @@ From the project root:
 
 The Python interpreter can be invoked directly without activating the virtual environment. Alternatively, activate it using `source .venv/bin/activate` before running the usual `python -m streamlit run app.py` command.
 
-### Dashboard access
+#### Run Tests
+
+Complete the application environment setup first. From the project root, install the additional test dependencies once:
+
+```bash
+.venv/bin/python -m pip install -r tests/requirements-test.txt
+```
+
+From the project root, use the following commands with the project interpreter directly:
+
+| Test suite | Command |
+| --- | --- |
+| All test levels (excluding Core Regression) | `.venv/bin/python -m tests.runners.run_all` |
+| Unit Test + coverage | `.venv/bin/python -m tests.runners.run_unit` |
+| Component Test | `.venv/bin/python -m tests.runners.run_component` |
+| Component Integration Test | `.venv/bin/python -m tests.runners.run_cit` |
+| UI Test | `.venv/bin/python -m tests.runners.run_ui` |
+| System Test | `.venv/bin/python -m tests.runners.run_system` |
+| Core Regression | `.venv/bin/python -m tests.runners.run_regression` |
+
+### Common Execution Notes
+
+On both platforms, use the same project environment for installation, application execution and testing. If Python has been moved or upgraded and the virtual environment no longer works, recreate the environment and reinstall its dependencies.
 
 Open the dashboard in a browser:
 
@@ -111,18 +153,22 @@ http://localhost:8501
 
 To stop the application, press Ctrl + C in the terminal.
 
+### Common Test Notes
+
+Each runner returns a nonzero exit code when execution or reporting fails.
+
+All Tests runs UT, CT, CIT, UI and ST in sequence, continuing after a failed level, and writes `tests/test_report/All_Test_Summary_report.html`.
+
+For test scope, coverage criteria, regression selection, report locations and release verification, see [Test Strategy](tests/TEST_STRATEGY.md).
+
 ## Observability
 
-The implementation follows the System Design's lightweight observability
-strategy. Python's standard library provides application logging, operation
-metrics and correlation-based tracing without introducing new infrastructure,
-external services or architectural layers.
+The implementation follows the System Design's lightweight observability strategy. Python's standard library provides application logging, operation
+metrics and correlation-based tracing without introducing new infrastructure, external services or architectural layers.
 
 ### Log format and inspection
 
-Runtime logs are written to the terminal and to the automatically created `logs/`
-directory when the dashboard first loads. Each event is a readable block,
-separated by one blank line. For example:
+Runtime logs are written to the terminal and to the automatically created `logs/` directory when the dashboard first loads. Each event is a readable block, separated by one blank line. For example:
 
 ```text
 [2026-12-19 12:41:50.162Z] [INFO] [DF-01] [Dashboard UI]
@@ -134,18 +180,9 @@ CID=69c68517ed5c4583ab61ec9de9d4cf06
 Depth=0
 ```
 
-The header contains the UTC timestamp (milliseconds), log level, data-flow
-identifier and component name. `Operation` identifies the task; `Event`
-identifies its lifecycle stage. `CID` is a correlation ID shared by related
-events, while `Depth` identifies the nesting level (0 = root, 1 or greater =
-nested component). Non-applicable fields are omitted or displayed as `-`.
-The same CID remains in every related block, even if events are interleaved.
-Search for a CID in a text editor (e.g. VS Code) to reconstruct a flow.
-
 ### Log levels and outcomes
 
-The log level describes the severity of an event; the outcome describes its
-processing status. These fields have different purposes.
+The log level describes the severity of an event; the outcome describes its processing status. These fields have different purposes.
 
 | Log level | Description |
 | --- | --- |
@@ -172,21 +209,9 @@ processing status. These fields have different purposes.
 | UI | ui.action.edit / propose / select / cancel | Track editor interactions without persisting changes until Save. |
 | SYSTEM | observability.initialized / retention.cleanup | Initialize logging and perform housekeeping. |
 
-Opening the dashboard, changing a filter, clearing filters, proposing or
-editing an action, selecting an action, saving and cancelling are logged as
-`user.started` and `user.completed` events. Internal operations use
-`operation.started` and `operation.completed`. An ordinary rerender is
-not recorded as a user click. DF-01 and DF-02.2 propagate the associated UI
-correlation ID; independent DF-02.1 retrieval has its own ID.
-This is functional interaction logging, not a raw mouse/scroll capture or
-an authenticated user audit trail.
-
 ### User activity details
 
-The UI callbacks capture what the dealer actually selected, not just which
-component executed. Applicable details are displayed as separate fields
-after `Message` and before `Outcome`; technical operation blocks retain
-their original format.
+The UI callbacks capture what the dealer actually selected, not just which component executed. Applicable details are displayed as separate fields after `Message` and before `Outcome`; technical operation blocks retain their original format.
 
 | UI interaction | Logged details |
 | --- | --- |
@@ -206,23 +231,6 @@ their original format.
 | Metrics | `Duration` in milliseconds, `RecordCount` when applicable, and explicit `SuccessCount` / `FailureCount` of records at completion. |
 | Tracing | UUID correlation IDs and nesting depths propagated across application components using Python ContextVar. |
 
-`Duration` is written on completion; `RecordCount` is the number of
-records returned, processed or affected by that specific operation where
-applicable (including zero). It is not a cumulative counter.
-`SuccessCount` counts records successfully returned or affected by that
-specific operation (equal to `RecordCount` on success); filtered-out records
-are not failures. `FailureCount` counts identifiable failed record attempts:
-a rejected or failed single-record action save is 1; a known malformed record
-aborting an atomic batch is 1. An aborted batch returns no successful records.
-An IO or malformed-file failure before individual records are identified
-records both counts as 0, while `Outcome=FAILURE` still identifies the failed
-operation. Missing images with a retained vehicle record are non-fatal.
-Start events and standalone warnings carry no count metrics; completed UI
-interactions with no record result or skipped status use 0/0. For aggregated
-record metrics, use only `Event=operation.completed`, `Depth=0` and the
-relevant root operation; never sum nested and UI completions again.
-Tracing is local rather than distributed.
-
 ### Log rotation and retention
 
 | Property | Configuration |
@@ -235,84 +243,6 @@ Tracing is local rather than distributed.
 | Retention | Delete eligible files when their last modification time is strictly more than seven days old. |
 | Cleanup schedule | At application startup and hourly while running, including idle periods. |
 
-## Run Tests
-
-Complete the application environment setup first. From the project root,
-install the additional test dependencies once:
-
-**Windows (CMD)**
-
-```cmd
-.venv\Scripts\python.exe -m pip install -r tests/requirements-test.txt
-```
-
-**macOS / Linux (Terminal)**
-
-```bash
-.venv/bin/python -m pip install -r tests/requirements-test.txt
-```
-
-### Unified Windows launcher
-
-From the project root, run `tests\run_tests.bat` or double-click the file.
-It selects the project virtual environment, presents the menu, and returns to
-the menu after each execution. Choose 0 to exit.
-
-| Menu | Test suite | Direct command (active environment, project root) |
-| --- | --- | --- |
-| 1 | All test levels (excluding Core Regression) | `python -m tests.runners.run_all` |
-| 2 | Unit Test + coverage | `python -m tests.runners.run_unit` |
-| 3 | Component Test | `python -m tests.runners.run_component` |
-| 4 | Component Integration Test | `python -m tests.runners.run_cit` |
-| 5 | UI Test | `python -m tests.runners.run_ui` |
-| 6 | System Test | `python -m tests.runners.run_system` |
-| 7 | Core Regression | `python -m tests.runners.run_regression` |
-| 0 | Exit | — |
-
-The same module commands work on macOS and Linux. For non-interactive
-execution (CI or scripts), use the project interpreter directly:
-`.venv\Scripts\python.exe -m tests.runners.run_all` on Windows, or
-`.venv/bin/python -m tests.runners.run_all` on macOS/Linux. Each runner
-returns a nonzero exit code when execution or reporting fails.
-
-All Tests runs UT, CT, CIT, UI and ST in sequence, continuing after a failed
-level, and writes `tests/test_report/All_Test_Summary_report.html`.
-The overview links to the individual reports and does not double-count
-Core Regression. Run option 7 separately when needed. Test metadata (stable Test ID,
-Requirement IDs, Test Objective and Acceptance Criteria) lives beside the corresponding
-test function or parameter row in `tests/test_suite/` using
-`pytest.mark.test_case`. Dedicated runners select whole test levels;
-`run_regression.py` lists canonical Test IDs only and reports those same
-IDs. Collection rejects missing or duplicate metadata and incorrectly formatted
-or duplicate RQ IDs in each test. An explicit empty `requirements=()` is valid
-for a technical/structural test with no applicable requirement. Detailed test
-reports display the RQ IDs directly from test metadata, or N/A if no RQ applies.
-Select RQ IDs against the System Design when authoring tests.
-See `tests/TEST_STRATEGY.md` for the maintenance conventions.
-
-Dedicated runners automatically isolate test logs. For temporary direct pytest
-execution of a test level without a dedicated runner, explicitly isolate logs
-from the project root. For example, to execute Component Integration Tests:
-
-**Windows (CMD, active project environment)**
-
-```cmd
-set "DASHBOARD_LOG_DIR=%CD%\tests\test_report\logs"
-python -m pytest tests/test_suite/component_integration -v
-set "DASHBOARD_LOG_DIR="
-```
-
-**macOS / Linux (Terminal)**
-
-```bash
-DASHBOARD_LOG_DIR="$PWD/tests/test_report/logs" .venv/bin/python -m pytest tests/test_suite/component_integration -v
-```
-
-Substitute `ui` or `system` to execute those test levels directly. Dedicated runners are available for both.
-
-For test scope, coverage criteria, regression selection, report locations and
-release verification, see [Test Strategy](tests/TEST_STRATEGY.md).
-
 ## GenAI Collaboration
 
 The collaboration approach and GenAI utilization techniques are described in **System Design Document V1.2, Section 6 — GenAI Collaboration in Design Phase**.
@@ -323,7 +253,7 @@ During implementation, the same principles were applied through a controlled, it
 
 | Area | Practical Challenge | Approach & Outcome |
 | --- | --- | --- |
-| General | AI-generated outputs may vary in consistency, structure, depth of analysis and adherence to project constraints across interactions. | Used role-based instructions, a structured problem-solving workflow and recurring output formats to guide GenAI. The workflow includes requirement analysis, clarification of ambiguities, evaluation of alternatives, assessment of change impacts, and human review before finalizing solutions. Expected outputs cover advantages, disadvantages, risks and trade-offs. This helps improve output consistency, predictability and engineering decision quality. |
+| General | AI-generated outputs may vary in consistency, structure, depth of analysis across interactions. | Used role-based instructions, a structured problem-solving workflow and recurring output formats to guide GenAI, includes requirement analysis, clarification of ambiguities, evaluation of alternatives, assessment of change impacts, and human review before finalizing solutions. Expected outputs cover advantages, disadvantages, risks and trade-offs. |
 | Managing AI-Generated Code Variation | AI-generated changes could introduce extensive modifications and unintended regressions. | Adopted incremental development, established a Core Regression suite and required changes to be verified before approval. |
 | UI/UX Development | Generated layouts did not consistently meet visual expectations. | Introduced a design-preview and approval process before implementation to avoid unnecessary code changes and rework. |
 | Verification Beyond Automated Tests | A UI layout change resulted in vehicle cards not being displayed correctly. | Combined automated regression testing with browser-based verification and human visual review. |
