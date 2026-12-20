@@ -244,21 +244,33 @@ install the additional test dependencies once:
 .venv/bin/python -m pip install -r tests/requirements-test.txt
 ```
 
-Run the dedicated test runners:
+### Unified Windows launcher
 
-| Test suite | Windows (CMD) | macOS / Linux |
+From the project root, run `tests\run_tests.bat` or double-click the file.
+It selects the project virtual environment, presents the menu, and returns to
+the menu after each execution. Choose 0 to exit.
+
+| Menu | Test suite | Direct command (active environment, project root) |
 | --- | --- | --- |
-| Unit Test + coverage | `tests\run_unit.bat` | `.venv/bin/python tests/run_unit.py` |
-| Component Test | `tests\run_component.bat` | `.venv/bin/python tests/run_component.py` |
-| Component Integration Test | `tests\run_cit.bat` | `.venv/bin/python tests/run_cit.py` |
-| Core Regression | `tests\run_regression.bat` | `.venv/bin/python tests/run_regression.py` |
+| 1 | All test levels (excluding Core Regression) | `python -m tests.runners.run_all` |
+| 2 | Unit Test + coverage | `python -m tests.runners.run_unit` |
+| 3 | Component Test | `python -m tests.runners.run_component` |
+| 4 | Component Integration Test | `python -m tests.runners.run_cit` |
+| 5 | UI Test | `python -m tests.runners.run_ui` |
+| 6 | System Test | `python -m tests.runners.run_system` |
+| 7 | Core Regression | `python -m tests.runners.run_regression` |
+| 0 | Exit | — |
 
-The Windows test launchers check and activate the existing project environment
-using the same behavior as the application launcher. To execute without
-activation, run the corresponding Python script using
-`.venv\Scripts\python.exe` (for example, `.venv\Scripts\python.exe tests/run_component.py`).
-If the correct environment is already active, use `python tests/run_component.py`
-(or the corresponding UT or regression runner) on either platform.
+The same module commands work on macOS and Linux. For non-interactive
+execution (CI or scripts), use the project interpreter directly:
+`.venv\Scripts\python.exe -m tests.runners.run_all` on Windows, or
+`.venv/bin/python -m tests.runners.run_all` on macOS/Linux. Each runner
+returns a nonzero exit code when execution or reporting fails.
+
+All Tests runs UT, CT, CIT, UI and ST in sequence, continuing after a failed
+level, and writes `tests/test_report/All_Test_Summary_report.html`.
+The overview links to the individual reports and does not double-count
+Core Regression. Run option 7 separately when needed.
 
 Dedicated runners automatically isolate test logs. For temporary direct pytest
 execution of a test level without a dedicated runner, explicitly isolate logs
@@ -278,8 +290,7 @@ set "DASHBOARD_LOG_DIR="
 DASHBOARD_LOG_DIR="$PWD/tests/test_report/logs" .venv/bin/python -m pytest tests/test_suite/component_integration -v
 ```
 
-Substitute `ui` to execute UI tests. Dedicated UI and System Test runners
-are planned, not yet available.
+Substitute `ui` or `system` to execute those test levels directly. Dedicated runners are available for both.
 
 For test scope, coverage criteria, regression selection, report locations and
 release verification, see [Test Strategy](tests/TEST_STRATEGY.md).

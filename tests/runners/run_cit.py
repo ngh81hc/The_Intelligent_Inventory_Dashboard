@@ -1,9 +1,10 @@
 from pathlib import Path
-if __package__:
-    from ._test_reporting import TestCaseSpec, execute_suite
-else:
-    from _test_reporting import TestCaseSpec, execute_suite
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+import sys
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tests.utils._test_reporting import TestCaseSpec, execute_suite
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CIT_CASES = [
     TestCaseSpec('CIT-001', 'tests/test_suite/component_integration/test_inventory_image_processing.py::TestVehicleImageReferences::test_image_reference_survives_aging_and_filtering', 'Preserve image references through aging and filtering', 'The selected four vehicles retain valid local images, correct elapsed stock age and the greater-than-90 aging rule.'),
     TestCaseSpec('CIT-002', 'tests/test_suite/component_integration/test_inventory_image_processing.py::TestVehicleImageReferences::test_aging_boundary_unchanged', 'Preserve the aging threshold after integration', 'The reference VINs aged 90 and 91 days retain the correct non-aging and aging classifications.'),

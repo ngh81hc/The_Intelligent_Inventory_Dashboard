@@ -3,13 +3,16 @@ import json
 import ast
 from datetime import datetime
 from time import perf_counter
-from _test_reporting import TestCaseSpec, read_results, write_summary
 import os
 from pathlib import Path
 import subprocess
 import sys
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tests.utils._test_reporting import TestCaseSpec, TestResult, read_results, write_summary
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 REPORT_DIR = PROJECT_ROOT / "tests" / "test_report" / "unit"
 # Measure all executable Python application source, not tests or dependencies.
 SOURCE_PATTERNS = "app.py,observability.py,business_logic/*,data_layer/*,presentation/*"
@@ -75,7 +78,6 @@ def main() -> int:
         "--omit=tests/*,.venv/*,venv/*",
         "-m", "pytest", "tests/test_suite/unit", "-q", f"--junitxml={xml_path}",
     )
-    from _test_reporting import TestResult
     try:
         results, additional, issues = read_results(xml_path, cases)
     except (OSError, ValueError, __import__('xml.etree.ElementTree', fromlist=['ParseError']).ParseError) as exc:

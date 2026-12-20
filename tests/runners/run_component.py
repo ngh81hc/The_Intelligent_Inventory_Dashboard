@@ -1,12 +1,13 @@
 """Run the complete Component Test level with a reviewed case manifest."""
 from pathlib import Path
 
-if __package__:
-    from ._test_reporting import TestCaseSpec, execute_suite
-else:
-    from _test_reporting import TestCaseSpec, execute_suite
+import sys
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tests.utils._test_reporting import TestCaseSpec, execute_suite
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # Stable CT IDs are independent of regression selection. Keep existing IDs on edits.
 # Running the directory also detects tests missing from this manifest.

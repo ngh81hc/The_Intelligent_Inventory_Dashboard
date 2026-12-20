@@ -1,12 +1,13 @@
 """Execute only the explicitly selected core regression tests."""
 from pathlib import Path
 
-if __package__:
-    from ._test_reporting import TestCaseSpec as RegressionCase, execute_suite
-else:
-    from _test_reporting import TestCaseSpec as RegressionCase, execute_suite
+import sys
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tests.utils._test_reporting import TestCaseSpec as RegressionCase, execute_suite
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 # Stable IDs are assigned once; preserve them when updating the selected suite.

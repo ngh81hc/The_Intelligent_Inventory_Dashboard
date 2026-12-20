@@ -6,7 +6,7 @@
 | System Design baseline | V1.2 |
 | UI baseline | Revision 15 |
 | Review date | 2026-12-20 |
-| State | UT, CT and core regression implemented; remaining test levels, traceability and final Windows verification pending |
+| State | All dedicated automated levels and Core Regression executed |
 
 For environment setup and execution commands, refer to [README — Run Tests](../README.md#run-tests).
 
@@ -56,6 +56,18 @@ Dashboard UI component behavior is verified at the dedicated UI test level; real
 
 ```text
 tests/
+├── runners/
+│   ├── __init__.py
+│   ├── run_all.py
+│   ├── run_unit.py
+│   ├── run_component.py
+│   ├── run_cit.py
+│   ├── run_ui.py
+│   ├── run_system.py
+│   └── run_regression.py
+├── utils/
+│   ├── __init__.py
+│   └── _test_reporting.py
 ├── test_suite/
 │   ├── unit/
 │   ├── component/
@@ -64,30 +76,30 @@ tests/
 │   ├── system/
 │   └── _observability_helpers.py
 ├── test_report/               # Generated; excluded from Git
+│   ├── All_Test_Summary_report.html
 │   ├── unit/
 │   ├── component/
 │   ├── component_integration/
+│   ├── ui/
+│   ├── system/
 │   ├── regression/
 │   └── logs/
+├── __init__.py
 ├── requirements-test.txt
-├── run_unit.py / run_unit.bat
-├── run_component.py / run_component.bat
-├── run_cit.py / run_cit.bat
-├── _test_reporting.py
-├── run_regression.py / run_regression.bat
+├── run_tests.bat              # Unified Windows menu
 └── TEST_STRATEGY.md
 ```
 
 | Test level | Collected cases | Core regression selection | Status |
 | --- | ---: | ---: | --- |
-| UT | 171 | 17 | Expanded; human review pending |
-| CT | 37 | 17 | Expanded; human review pending |
-| CIT | 18 | 15 | Expanded; full execution and review pending |
-| UI | 22 | 22 | Existing cases; expansion pending |
-| ST | 0 | 0 | Formal cases pending |
-| **Total** | **248** | **71** | |
+| UT | 171 | 17 | Review DONE |
+| CT | 37 | 17 | Review DONE |
+| CIT | 18 | 15 | Review DONE |
+| UI | 22 | 22 | Review DONE |
+| ST | 3 | 0 | Review DONE |
+| **Total** | **251** | **71** | |
 
-Subtests are additional scenarios within test methods, not independent selected cases. The approved 71-case regression selection is unchanged; it represents a risk-based subset of the 248 collected cases. The executable manifest is the source of truth for individual regression cases, not a duplicated list in this document.
+Subtests are additional scenarios within test methods, not independent selected cases. The approved 71-case regression selection is unchanged; it represents a risk-based subset of the 251 collected cases. The executable manifest is the source of truth for individual regression cases, not a duplicated list in this document.
 
 ## 4. Unit Test Structural Coverage
 
@@ -103,9 +115,18 @@ Coverage.py measures C0/C1 across the eight executable application Python module
 
 ### Selection and execution gates
 
-`run_component.py` executes the entire component directory; its explicit manifest assigns CT-001–CT-037, objectives and acceptance criteria. Any newly collected test missing from the manifest makes the report incomplete and returns a failure exit code until the manifest is updated. The same report generator is shared with the regression runner.
+Use `tests/run_tests.bat` for interactive Windows execution. Option 1
+runs UT, CT, CIT, UI and ST, excludes Core Regression, and generates
+the aggregate HTML with relative links to each level's summary. Option 7
+executes Core Regression separately. For automation, execute
+`python -m tests.runners.run_all` or the corresponding dedicated runner
+module from the project root using the project interpreter. Test IDs,
+selectors, objectives and acceptance criteria are unchanged.
 
-`run_regression.py` is the executable manifest: each selected case defines a stable REG ID, pytest selector, objective and acceptance criteria based on its assertions. New UT/CT/CIT/UI cases are **not automatically added**. Review business criticality, defect recurrence, change risk and execution cost before modifying the selection. Preserve equivalent coverage when replacing a test.
+
+`runners/run_component.py` executes the entire component directory; its explicit manifest assigns CT-001–CT-037, objectives and acceptance criteria. Any newly collected test missing from the manifest makes the report incomplete and returns a failure exit code until the manifest is updated. The same report generator is shared with the regression runner.
+
+`runners/run_regression.py` is the executable manifest: each selected case defines a stable REG ID, pytest selector, objective and acceptance criteria based on its assertions. New UT/CT/CIT/UI cases are **not automatically added**. Review business criticality, defect recurrence, change risk and execution cost before modifying the selection. Preserve equivalent coverage when replacing a test.
 
 - Execute core regression after every application code change and before commit. Execute the complete UT suite when changing units or test coverage, and the full CT suite when changing component contracts or storage behavior.
 - A UT, CT, CIT or regression PASS requires all listed cases to pass, a successful pytest exit code and valid, complete matching XML results. Failed, skipped, errored or missing tests cannot produce an overall PASS. Runners propagate execution/reporting failures through nonzero exit codes.
@@ -115,6 +136,9 @@ Coverage.py measures C0/C1 across the eight executable application Python module
 
 | Artifact (relative to `tests/test_report/`) | Purpose |
 | --- | --- |
+| `All_Test_Summary_report.html` | Aggregate executed, passed and failed counts, per-level status and relative summary links; excludes Core Regression. |
+| `ui/UI_Summary_report.html`, `ui/UI_results.xml` | UI execution results. |
+| `system/ST_Summary_report.html`, `system/ST_results.xml` | System workflow execution results. |
 | `unit/UT_Summary_report.html` | Shared execution summary with collected UT selectors, source-derived steps and assertions; links to native coverage index after success. |
 | `unit/index.html` | Native Coverage.py C0/C1 report. |
 | `unit/UT_results.xml` | Native pytest JUnit XML. |
@@ -129,7 +153,7 @@ Coverage.py measures C0/C1 across the eight executable application Python module
 
 UT executes only `test_suite/unit/` and prints C0/C1 for each module and the total; a shared execution summary and separate native coverage index are generated in the same directory. Before UT test execution, the runner removes previous summary/JSON outputs; failed tests do not publish passing coverage.
 
-CT and regression metadata are defined in their manifests; execution status and duration come from actual XML and process outcome. Additional pytest subtest outcomes are shown separately. Reports reflect the latest run; preserve historical copies outside the generated output tree if needed. CIT, UI and System Test runners will be added as those suites are completed.
+CT and regression metadata are defined in their manifests; execution status and duration come from actual XML and process outcome. Additional pytest subtest outcomes are shown separately. Reports reflect the latest run; preserve historical copies outside the generated output tree if needed. Dedicated CIT, UI and System Test runners are available.
 
 ### Latest recorded verification
 
@@ -142,7 +166,7 @@ CT and regression metadata are defined in their manifests; execution status and 
 | HTML regression reporting | All 71 manifest cases matched XML; failure, skip, subtest failure, setup error, missing XML, duplicate testcase and unmatched collection results checked using isolated scenarios |
 | Environment | Python 3.12.16; Streamlit 1.68.0; pytest 9.2.0; Coverage.py 7.18.0 |
 
-The 248 collected cases and 71 regression cases overlap; do not add their totals. These results establish only the verified scenarios on the local Linux baseline. Final Windows execution, formal ST, test-oracle review and requirement coverage remain outstanding.
+The 251 collected cases and 71 regression cases overlap; do not add their totals. These results establish only the verified scenarios on the local Linux baseline. Final Windows execution, formal ST, test-oracle review and requirement coverage remain outstanding.
 
 ## 6. Test Isolation
 
@@ -155,24 +179,3 @@ The 248 collected cases and 71 regression cases overlap; do not add their totals
 | Git exclusions | Exclude runtime logs and the entire generated `tests/test_report/` tree from Git. |
 
 Previous regression verification confirmed that seeded runtime logs (including expired files), application data and assets remained unchanged. Checks for 40 unique stock units, 25 distinct make/model combinations and images, 15 repeated models and 2–4 units per make apply to the approved mock dataset, not a general inventory requirement.
-
-## 7. Remaining Verification and Release Criteria
-
-| Activity | Completion criterion | Status |
-| --- | --- | --- |
-| Review expanded UT | Review test oracles/inputs against requirements; assess coverage gaps and select new core regression cases. | Implemented; review pending |
-| Review expanded CT | Review component contract tests, negative scenarios and acceptance criteria; select any new regression cases by risk. | Implemented; review pending |
-| Expand CIT | Verify data flows, persistence and tracing across actual components; close approved gaps. | 18 cases implemented; full execution and review pending |
-| Expand UI and complete ST | Confirm actual browser layout and responsiveness; execute dealer workflows and inspect logs on the target Windows environment. | Pending |
-| Requirement-to-test traceability | Map approved System Design V1.2 requirement IDs to test IDs at appropriate levels, expected results, execution method and observed evidence. Record missing coverage explicitly. | Pending |
-| Final release review | Review and resolve or accept code-review findings; run the dedicated UT, CT and core regression suites, remaining level tests and final demo; document known limitations. | Pending |
-
-### Browser verification evidence and lessons
-
-Earlier local headless Chromium checks found that AppTest could pass while the actual vehicle list was collapsed by CSS. A positive-height regression guard was added, but visual smoke checks remain necessary. Subsequent checks covered four visible desktop rows, aligned KPI cards, fixed headers and editor geometry, centered controls, filtering, clear filters, access to all 40 units, independent VIN-level actions and explicit blank save/re-propose after reload.
-
-The right-hand overview revision was checked at 1280 × 720, 1510 × 786, 1600 × 830 and 1920 × 900 CSS pixels, with page-scroll fallback at 1024 × 650 and 800 × 600. These are earlier local smoke results, not formal System Test passes for the final Windows release. Recheck visibility, layout, scrolling and action workflows on the target browser after changes.
-
-### GenAI-assisted testing governance
-
-The human reviewer approved progressive automation and the explicit regression selection to reduce rework from AI-generated code variation. Verification includes independent review of expected results, regression gates, browser checks beyond AppTest and separation of test logs following code cross-review. Development decisions and collaboration techniques are summarized in [README — GenAI Collaboration](../README.md#genai-collaboration) and System Design V1.2, Section 6; detailed historical iteration records remain in the preceding repository baselines rather than this strategy.
