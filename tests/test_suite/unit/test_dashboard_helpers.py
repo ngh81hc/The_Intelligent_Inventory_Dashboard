@@ -222,7 +222,7 @@ def test_application_script_entry_point():
     with patch.object(observability,"configure_logging") as configure, \
          patch.object(streamlit,"set_page_config") as config, \
          patch.object(ui,"render_dashboard") as render:
-        runpy.run_path(str(Path(__file__).resolve().parents[2]/"app.py"),run_name="__main__")
+        runpy.run_path(str(Path(__file__).resolve().parents[3]/"app.py"),run_name="__main__")
     configure.assert_called_once()
     config.assert_called_once()
     render.assert_called_once()

@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 from presentation import dashboard
 
 
-APP_PATH = Path(__file__).resolve().parents[2] / "app.py"
+APP_PATH = Path(__file__).resolve().parents[3] / "app.py"
 
 
 class TestDashboardKPIs(unittest.TestCase):

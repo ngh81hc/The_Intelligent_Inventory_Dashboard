@@ -13,7 +13,7 @@ from data_layer.repositories import action_repository
 from presentation import dashboard
 
 
-APP_PATH = Path(__file__).resolve().parents[2] / "app.py"
+APP_PATH = Path(__file__).resolve().parents[3] / "app.py"
 CAMRY = "TEST0000000000001"
 COROLLA = "TEST0000000000002"
 BMW = "TEST0000000000005"

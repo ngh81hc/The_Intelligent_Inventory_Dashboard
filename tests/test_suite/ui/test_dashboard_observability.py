@@ -10,13 +10,13 @@ from unittest.mock import patch
 from data_layer.repositories import action_repository, inventory_repository
 import observability as obs
 from presentation import dashboard
-from tests._observability_helpers import OperationTracingCase
+from tests.test_suite._observability_helpers import OperationTracingCase
 
 
 class TestOperationTracing(OperationTracingCase):
     def test_corrupt_image_warning_tracks_displayed_inventory_request(self):
         """Exercise the real Streamlit image decoder and preserve flow isolation."""
-        app_path = Path(__file__).resolve().parents[2] / "app.py"
+        app_path = Path(__file__).resolve().parents[3] / "app.py"
         vin = "TEST0000000000001"
         original_resolve = inventory_repository.resolve_image_reference
 
@@ -109,7 +109,7 @@ class TestOperationTracing(OperationTracingCase):
                 self.assertFalse(any(info.value == "Image unavailable" for info in app.info))
 
     def test_user_interactions_and_system_operations_share_correlation_id(self):
-        app_path = Path(__file__).resolve().parents[2] / "app.py"
+        app_path = Path(__file__).resolve().parents[3] / "app.py"
         camry, bmw = "TEST0000000000001", "TEST0000000000005"
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "actions.json"
@@ -195,7 +195,7 @@ class TestOperationTracing(OperationTracingCase):
         self.assertNotIn(camry, str(save["user_details"]))
 
     def test_failed_ui_save_logs_failure_and_retains_draft(self):
-        app_path = Path(__file__).resolve().parents[2] / "app.py"
+        app_path = Path(__file__).resolve().parents[3] / "app.py"
         vin = "TEST0000000000001"
         with patch.object(obs, "configure_logging"), \
              patch.object(dashboard, "date") as fixed_date, \
@@ -220,7 +220,7 @@ class TestOperationTracing(OperationTracingCase):
         self.assertIn("no successful save confirmed", completed["message"])
 
     def test_filter_log_records_actual_model_reset(self):
-        app_path = Path(__file__).resolve().parents[2] / "app.py"
+        app_path = Path(__file__).resolve().parents[3] / "app.py"
         with patch.object(obs, "configure_logging"), \
              patch.object(dashboard, "date") as fixed_date:
             fixed_date.today.return_value = date(2026, 12, 19)
@@ -240,7 +240,7 @@ class TestOperationTracing(OperationTracingCase):
         self.assertEqual(records[0]["correlation_id"], records[1]["correlation_id"])
 
     def test_repeated_draft_selection_and_blank_save_are_logged_accurately(self):
-        app_path = Path(__file__).resolve().parents[2] / "app.py"
+        app_path = Path(__file__).resolve().parents[3] / "app.py"
         vin = "TEST0000000000005"
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "actions.json"

@@ -35,7 +35,7 @@ Sample inventory:
 | pytest | >= 9.0.0, < 10.0 | Automated test execution |
 | Web browser | Modern browser | Dashboard access |
 
-Visual Studio Code and Git are optional development tools and are not required to execute the application. No external database, backend server, Node.js, or additional monitoring infrastructure is required. Dependencies are installed from `requirements.txt`. Coverage.py is an additional test dependency installed from `requirements-test.txt`.
+Visual Studio Code and Git are optional development tools and are not required to execute the application. No external database, backend server, Node.js, or additional monitoring infrastructure is required. Dependencies are installed from `requirements.txt`. Coverage.py is an additional test dependency installed from `tests/requirements-test.txt`.
 
 Python 3.12 is the recommended runtime. Local automated verification was performed on Linux; platform-specific launchers and other environments should be verified locally.
 
@@ -83,7 +83,7 @@ From the project root:
 run_app.bat
 ```
 
-The launcher checks for the project's `.venv`. If the project environment is already active, it reuses it; otherwise, it activates it automatically for the launch. It always runs the project's Python interpreter, even when another environment was active previously. A missing or incomplete virtual environment results in an explicit setup message rather than silently using global Python. The launchers do not create the environment or install dependencies automatically.
+The launcher checks whether the `VIRTUAL_ENV` marker points to this project's `.venv`. If it already matches, activation is skipped; otherwise, the launcher calls the project's activation script and checks the marker again. It then runs the project's Python interpreter with `--version` to confirm that it can start and uses that same explicit interpreter to execute the application. A missing or incomplete environment, failed activation or failed interpreter check produces an explicit error and a nonzero exit code; the application is not started. When launched from an existing Command Prompt, successful activation remains active in that session after execution, so subsequent commands can reuse it. The launchers use standard CMD commands only and do not create the environment or install dependencies automatically.
 
 For troubleshooting or automation, the equivalent direct command is:
 
@@ -229,7 +229,7 @@ unnecessary. Tracing is local rather than distributed.
 
 ## Run Tests
 
-Execute the dedicated runners from the project root. Both runners isolate test logs in `tests/logs/` (excluded from Git), independently of the application runtime logs in `logs/`.
+Execute the dedicated runners from the project root. Both runners isolate test logs in `tests/test_report/logs/` (excluded from Git), independently of the application runtime logs in `logs/`.
 
 ### Test Dependencies
 
@@ -238,16 +238,16 @@ Install the additional test dependencies once into the existing project environm
 **Windows (CMD)**
 
 ```cmd
-.venv\Scripts\python.exe -m pip install -r requirements-test.txt
+.venv\Scripts\python.exe -m pip install -r tests/requirements-test.txt
 ```
 
 **macOS / Linux (Terminal)**
 
 ```bash
-.venv/bin/python -m pip install -r requirements-test.txt
+.venv/bin/python -m pip install -r tests/requirements-test.txt
 ```
 
-`requirements-test.txt` includes the existing application requirements and Coverage.py (>=7.18.0, <8.0). No new application runtime dependency is required.
+`tests/requirements-test.txt` includes the existing application requirements and Coverage.py (>=7.18.0, <8.0). No new application runtime dependency is required.
 
 ### Test Execution
 
@@ -256,7 +256,7 @@ Install the additional test dependencies once into the existing project environm
 | Unit Test + C0/C1 coverage | `tests\run_unit.bat` | `.venv/bin/python tests/run_unit.py` |
 | Core Regression | `tests\run_regression.bat` | `.venv/bin/python tests/run_regression.py` |
 
-The Windows batch files check for and activate the project's virtual environment only when needed, then call the existing Python runners. The working directory is resolved relative to the launcher, so paths remain correct even if launched from another directory. Test results and exit codes are preserved. Run the launchers from an open Command Prompt to retain the terminal output for review.
+The Windows batch files use the same check, activate and verify behavior as the application launcher. If the project's virtual environment cannot be verified, the test runner is not started and an explicit error is returned. The working directory is resolved relative to the launcher, so paths remain correct even if launched from another directory. Test results and exit codes are preserved. Run the launchers from an open Command Prompt to retain the terminal output and reuse the activated environment.
 
 The Python runners also remain available on Windows without activation:
 
@@ -269,22 +269,31 @@ If the project environment is already active, the original commands `python test
 
 ### Unit Test Coverage and Reporting
 
-The Unit Test runner executes only `tests/unit/`, measures the application Python source with branch measurement enabled, and prints separate C0 (executable statement/line) and C1 (branch) percentages for each module and the total.
+The Unit Test runner executes only `tests/test_suite/unit/`, measures the application Python source with branch measurement enabled, and prints separate C0 (executable statement/line) and C1 (branch) percentages for each module and the total.
 
 | Generated artifact | Purpose |
 | --- | --- |
-| `tests/coverage/html/index.html` | Interactive HTML report, including uncovered lines and branches. |
-| `tests/coverage/coverage.json` | Machine-readable statement and branch coverage counts. |
+| `tests/test_report/unit/UT_Summary_report.html` | Interactive HTML report, including uncovered lines and branches. |
+| `tests/test_report/unit/coverage.json` | Machine-readable statement and branch coverage counts. |
 
-Open the HTML report in a browser after a successful UT execution. Generated coverage reports are excluded from Git. MC/DC decision-pair evidence requires a separate manual analysis; Coverage.py does not measure MC/DC. Refer to the test strategy for the testing approach and coverage criteria.
+Open `UT_Summary_report.html` in a browser after a successful UT execution. The runner renames the original Coverage.py summary (`index.html`) and updates report navigation links; it does not generate a duplicate summary. All generated reports and test logs under `tests/test_report/` are excluded from Git. MC/DC decision-pair evidence requires a separate manual analysis; Coverage.py does not measure MC/DC. Refer to the test strategy for the testing approach and coverage criteria.
 
 Latest local verification: **171 Unit Test cases passed (13 subtests)**, with C0 = 687/687 (100%) and C1 = 174/174 (100%) across the eight executable application modules. The result was obtained on Linux using Python 3.12.16, Streamlit 1.68.0, pytest 9.2.0 and Coverage.py 7.18.0. Structural coverage alone is not proof that the code is defect-free, and is not formal MC/DC or requirement coverage.
 
 ### Core Regression
 
-The executable regression manifest explicitly selects 71 approved tests across Unit, Component, Component Integration and UI levels. The latest recorded baseline was **71 passed (62 subtests)**. Newly added UT cases are executed through the unit runner; add selected cases to the explicit regression manifest after review. Run both runners before release.
+The regression runner generates the following latest-run reports:
 
-Test strategy, test levels and coverage criteria are documented in `tests/TEST_STRATEGY.md`.
+| Generated artifact | Purpose |
+| --- | --- |
+| `tests/test_report/regression/Regression_Summary_report.html` | Human-readable execution information, summary by test level, objectives, acceptance criteria, per-test results/durations and failure details. |
+| `tests/test_report/regression/Regression_results.xml` | Native pytest JUnit XML (raw execution results). |
+
+Open the HTML report after executing the regression runner. The reviewed manifest in `tests/run_regression.py` stores stable test IDs, pytest selectors, objectives and acceptance criteria. Status and duration are derived from the current XML and execution outcome, not hard-coded. Additional subtests are reported separately from the selected case count. An overall PASS requires every selected test to pass, a successful pytest exit code and complete matching XML results. Failed, skipped, errored or missing results cannot produce a passing summary.
+
+The executable manifest explicitly selects 71 approved tests across Unit, Component, Component Integration and UI levels. The latest recorded baseline was **71 passed (62 subtests)**. Newly added UT cases are executed through the unit runner; add selected cases and their reviewed metadata to the regression manifest only after review. Run both runners before release.
+
+Test cases are organized by level under `tests/test_suite/`; report directories for additional levels will be created when their dedicated runners are implemented. Test strategy, test levels and coverage criteria are documented in `tests/TEST_STRATEGY.md`.
 
 ## GenAI Collaboration
 

@@ -20,7 +20,6 @@ Thumbs.db
 
 # Generated local observability logs
 /logs/
-/tests/logs/
 
-# Generated unit-test coverage reports
-/tests/coverage/
+# Generated test reports and test-only logs
+/tests/test_report/

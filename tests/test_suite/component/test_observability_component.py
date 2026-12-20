@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import observability as obs
-from tests._observability_helpers import OperationTracingCase
+from tests.test_suite._observability_helpers import OperationTracingCase
 
 
 class TestOperationTracing(OperationTracingCase):

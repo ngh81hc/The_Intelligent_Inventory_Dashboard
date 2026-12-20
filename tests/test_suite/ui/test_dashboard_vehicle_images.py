@@ -9,7 +9,7 @@ except ImportError:
     AppTest = None
 
 
-APP_PATH = Path(__file__).resolve().parents[2] / "app.py"
+APP_PATH = Path(__file__).resolve().parents[3] / "app.py"
 
 
 @unittest.skipIf(AppTest is None, "Streamlit is required for UI smoke tests")

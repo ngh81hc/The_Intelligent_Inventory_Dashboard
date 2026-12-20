@@ -10,7 +10,7 @@ from business_logic import inventory_management
 from data_layer.repositories import action_repository, inventory_repository
 import observability as obs
 from presentation import dashboard
-from tests._observability_helpers import OperationTracingCase
+from tests.test_suite._observability_helpers import OperationTracingCase
 
 
 class TestOperationTracing(OperationTracingCase):

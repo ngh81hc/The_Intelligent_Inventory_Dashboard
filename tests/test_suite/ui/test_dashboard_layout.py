@@ -10,7 +10,7 @@ from presentation import dashboard
 from streamlit.testing.v1 import AppTest
 
 
-APP_PATH = Path(__file__).resolve().parents[2] / "app.py"
+APP_PATH = Path(__file__).resolve().parents[3] / "app.py"
 
 
 class TestDashboardLayout(unittest.TestCase):
