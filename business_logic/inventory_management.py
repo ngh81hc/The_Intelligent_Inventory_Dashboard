@@ -1,5 +1,5 @@
 """Inventory retrieval, processing, and filtering."""
-from observability import observe
+from observability import observe, record_scope
 from datetime import date
 
 from data_layer.repositories.inventory_repository import (
@@ -31,13 +31,13 @@ def get_inventory(
     vehicles = get_vehicles()
 
     # 2. Prepare input for aging analysis.
-    aging_input = [
-        {
-            "vin": vehicle["vin"],
-            "arrival_date": vehicle["arrival_date"]
-        }
-        for vehicle in vehicles
-    ]
+    aging_input = []
+    for vehicle in vehicles:
+        with record_scope():
+            aging_input.append({
+                "vin": vehicle["vin"],
+                "arrival_date": vehicle["arrival_date"]
+            })
 
     # 3. Calculate stock age and aging status.
     aging_results = analyze_aging(
@@ -46,47 +46,52 @@ def get_inventory(
     )
 
     # 4. Map aging results by VIN.
-    aging_map = {
-        result["vin"]: result
-        for result in aging_results
-    }
+    aging_map = {}
+    for result in aging_results:
+        with record_scope():
+            aging_map[result["vin"]] = result
 
     # 5. Merge inventory and aging results.
     processed_inventory = []
 
     for vehicle in vehicles:
 
-        processed_vehicle = {
-            **vehicle,
-            **aging_map[vehicle["vin"]]
-        }
+        with record_scope():
+            processed_vehicle = {
+                **vehicle,
+                **aging_map[vehicle["vin"]]
+            }
 
-        processed_inventory.append(processed_vehicle)
+            processed_inventory.append(processed_vehicle)
 
-    # 6. Apply filtering criteria.
+    # 6. Apply filtering criteria; nonmatching records are not failures.
+    def select(records, predicate):
+        selected = []
+        for vehicle in records:
+            with record_scope():
+                if predicate(vehicle):
+                    selected.append(vehicle)
+        return selected
+
     if make:
-        processed_inventory = [
-            vehicle for vehicle in processed_inventory
-            if vehicle["make"] == make
-        ]
+        processed_inventory = select(
+            processed_inventory, lambda vehicle: vehicle["make"] == make
+        )
 
     if model:
-        processed_inventory = [
-            vehicle for vehicle in processed_inventory
-            if vehicle["model"] == model
-        ]
+        processed_inventory = select(
+            processed_inventory, lambda vehicle: vehicle["model"] == model
+        )
 
     if min_age is not None:
-        processed_inventory = [
-            vehicle for vehicle in processed_inventory
-            if vehicle["stock_age"] >= min_age
-        ]
+        processed_inventory = select(
+            processed_inventory, lambda vehicle: vehicle["stock_age"] >= min_age
+        )
 
     if max_age is not None:
-        processed_inventory = [
-            vehicle for vehicle in processed_inventory
-            if vehicle["stock_age"] <= max_age
-        ]
+        processed_inventory = select(
+            processed_inventory, lambda vehicle: vehicle["stock_age"] <= max_age
+        )
 
     return processed_inventory
 
@@ -100,7 +105,10 @@ def get_inventory_summary(vehicles: list[dict]) -> dict:
     do not query the repository or recalculate individual vehicle age.
     """
     total = len(vehicles)
-    aging = sum(1 for vehicle in vehicles if vehicle["is_aging"])
+    aging = 0
+    for vehicle in vehicles:
+        with record_scope():
+            aging += int(bool(vehicle["is_aging"]))
 
     return {
         "total_count": total,

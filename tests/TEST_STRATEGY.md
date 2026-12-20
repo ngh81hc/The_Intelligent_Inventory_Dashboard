@@ -87,27 +87,27 @@ tests/
 ├── __init__.py
 ├── requirements-test.txt
 ├── run_tests.bat              # Unified Windows menu
+├── Requirement_Traceability_Matrix.html
 └── TEST_STRATEGY.md
 ```
 
 | Test level | Collected cases | Core regression selection | Status |
 | --- | ---: | ---: | --- |
-| UT | 171 | 17 | Review DONE |
+| UT | 173 | 17 | Review DONE |
 | CT | 37 | 17 | Review DONE |
-| CIT | 18 | 15 | Review DONE |
+| CIT | 22 | 15 | Review DONE |
 | UI | 22 | 22 | Review DONE |
 | ST | 3 | 0 | Review DONE |
-| **Total** | **251** | **71** | |
+| **Total** | **257** | **71** | |
 
-Subtests are additional scenarios within test methods, not independent selected cases. The approved 71-case regression selection is unchanged; it represents a risk-based subset of the 251 collected cases. The executable manifest is the source of truth for individual regression cases, not a duplicated list in this document.
+Subtests are additional scenarios within test methods, not independent selected cases. The approved 71-case regression selection is unchanged; it represents a risk-based subset of the 257 collected cases. The executable manifest is the source of truth for individual regression cases, not a duplicated list in this document.
 
 ## 4. Unit Test Structural Coverage
 
 | Metric | Scope and target / method | Recorded result |
 | --- | --- | --- |
-| C0 (statement/line) | Exercise every executable application source statement/line. | 687/687 (100%) |
-| C1 (branch) | Exercise every measurable application source-line branch opportunity. | 174/174 (100%) |
-| MC/DC | Evaluate independent effects of conditions using manually reviewed decision pairs; use masking for short-circuit guards and identify infeasible conditions. | Prior analysis recorded 22 compound decisions, including one locally infeasible condition; no tool-measured percentage claimed. |
+| C0 (statement/line) | Exercise every executable application source statement/line. | 729/729 (100%) |
+| C1 (branch) | Exercise every measurable application source-line branch opportunity. | 194/194 (100%) |
 
 Coverage.py measures C0/C1 across the eight executable application Python modules (`app.py`, `observability.py`, business logic, repositories and the dashboard); tests, generated reports and environment packages are excluded. It does not measure MC/DC. The C0/C1 targets are review criteria, not hard-coded release gates. MC/DC requires separate test-pair evidence and human review; the current recorded analysis is not a certified measurement.
 
@@ -142,7 +142,7 @@ selectors, objectives and acceptance criteria are unchanged.
 | `unit/UT_Summary_report.html` | Shared execution summary with collected UT selectors, source-derived steps and assertions; links to native coverage index after success. |
 | `unit/index.html` | Native Coverage.py C0/C1 report. |
 | `unit/UT_results.xml` | Native pytest JUnit XML. |
-| `component_integration/CIT_Summary_report.html` | CIT-001–018 execution summary, steps and acceptance criteria. |
+| `component_integration/CIT_Summary_report.html` | CIT-001–022 execution summary, steps and acceptance criteria. |
 | `component_integration/CIT_results.xml` | Native pytest JUnit XML. |
 | `unit/coverage.json` | Machine-readable C0/C1 counts and coverage data. |
 | `component/CT_Summary_report.html` | Same readable execution format as regression, with independent CT IDs and component contract acceptance criteria. |
@@ -159,10 +159,10 @@ CT and regression metadata are defined in their manifests; execution status and 
 
 | Verification | Recorded result (2026-12-20, Linux) |
 | --- | --- |
-| Dedicated UT | 171 passed; 13 additional subtests passed; C0/C1 results in Section 4 |
+| Dedicated UT | 173 passed; 13 additional subtests passed; C0/C1 results in Section 4 |
 | Dedicated CT | 37 passed; 43 additional subtests passed; all 37 CT cases matched XML |
 | Core regression | 71 passed; 62 additional subtests passed |
-| Combined automated discovery | 245 passed; 65 additional subtests passed |
+| All dedicated test levels | 257 passed; 69 additional subtests passed (UT 173, CT 37, CIT 22, UI 22, ST 3) |
 | HTML regression reporting | All 71 manifest cases matched XML; failure, skip, subtest failure, setup error, missing XML, duplicate testcase and unmatched collection results checked using isolated scenarios |
 | Environment | Python 3.12.16; Streamlit 1.68.0; pytest 9.2.0; Coverage.py 7.18.0 |
 

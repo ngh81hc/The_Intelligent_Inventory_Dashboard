@@ -22,7 +22,7 @@ def retrieve_actions(
 
 # [RQ-1-3] [RQ-2-4] [RQ-2-8] [RQ-3-3] [RQ-5-5]
 # Validate input, timestamp, and persist by VIN. Eligibility is controlled by the UI, not this API.
-@observe("DF-02.2", "actions.validate_and_save")
+@observe("DF-02.2", "actions.validate_and_save", single_record=True)
 def save_action(
     vin: str,
     proposed_action: str

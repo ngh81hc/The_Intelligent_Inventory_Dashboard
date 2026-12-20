@@ -11,6 +11,20 @@ RECORDS = [{"vin": "A", "proposed_action": "Promote vehicle"}, {"vin": "B", "pro
     (True, ["B"], [RECORDS[1]]), (True, ["Z"], []),
 ])
 def test_get_actions(exists, vins, expected):
+    # Acceptance Criteria [False-None-expected0]:
+    #   If the action file does not exist, return an empty list; do not open or parse it.
+    # Acceptance Criteria [True-None-expected1]:
+    #   With an existing action file and no VIN filter, return both stored records (A and B).
+    #   Open once in UTF-8 read mode and parse JSON once.
+    # Acceptance Criteria [True-vins2-expected2]:
+    #   With an existing action file and an explicitly empty VIN list, return no records.
+    #   Open once in UTF-8 read mode and parse JSON once.
+    # Acceptance Criteria [True-vins3-expected3]:
+    #   With a VIN B filter, return only its stored empty action.
+    #   Open once in UTF-8 read mode and parse JSON once.
+    # Acceptance Criteria [True-vins4-expected4]:
+    #   With unknown VIN Z, return no records.
+    #   Open once in UTF-8 read mode and parse JSON once.
     path = MagicMock(spec=Path)
     path.exists.return_value = exists
     with patch.object(ar.json, "load", return_value=RECORDS) as load:
@@ -28,6 +42,21 @@ def test_get_actions(exists, vins, expected):
     ("A", True, None),
 ], ids=["update","insert","failure-cleanup","success-cleanup"])
 def test_upsert_actions(vin, cleanup, error):
+    # Acceptance Criteria [update]:
+    #   Update VIN B to Reduce price while preserving VIN A; return the submitted record.
+    #   Read once, serialize the expected records with UTF-8-safe JSON formatting, replace the target once
+    #   and do not unlink a nonexistent temp file.
+    # Acceptance Criteria [insert]:
+    #   Insert VIN C with Reduce price while preserving A and B; return the submitted record.
+    #   Read once, serialize the expected records, replace the target once and do not unlink a nonexistent
+    #   temp file.
+    # Acceptance Criteria [failure-cleanup]:
+    #   Attempt to insert C while preserving A and B; serialize the expected records and attempt replacement
+    #   once.
+    #   Propagate OSError ("replace failed") and unlink the existing temporary file once.
+    # Acceptance Criteria [success-cleanup]:
+    #   Update VIN A to Reduce price while preserving VIN B; return the submitted record.
+    #   Read and serialize once, replace the target once and unlink the existing temporary file once.
     path = MagicMock(spec=Path)
     temp = path.with_suffix.return_value
     temp.exists.return_value = cleanup
@@ -52,6 +81,11 @@ def test_upsert_actions(vin, cleanup, error):
 
 
 def test_get_vehicles_delegates_resolution_and_preserves_fields():
+    # Acceptance Criteria:
+    #   Return both vehicle records with original fields preserved; assign resolved path /a.png to A and no
+    #   image path to the second record.
+    #   Read UTF-8 JSON once and call image resolution with each expected reference, storage directory and
+    #   VIN (unknown if absent).
     rows = [{"vin": "A", "image_ref": "vehicle_images/a.png", "price": 10}, {"make": "Toyota"}]
     path = Path("mock/storage/inventory.json")
     fake_path = MagicMock(spec=Path)
@@ -74,6 +108,39 @@ def test_get_vehicles_delegates_resolution_and_preserves_fields():
 ], ids=["type","empty","absolute","drive","parent","backslash","outside","extension","missing","valid"])
 def test_image_reference_decisions(reference, case, tmp_path):
     # Paths are synthetic; no image or JSON is written. Stub the filesystem inquiry.
+    # Acceptance Criteria [type]:
+    #   Reject a non-string/missing image reference, return no image path and log "missing image reference".
+    #   Do not check file existence.
+    # Acceptance Criteria [empty]:
+    #   Reject a whitespace-only reference, return no image path and log "missing image reference".
+    #   Do not check file existence.
+    # Acceptance Criteria [absolute]:
+    #   Reject an absolute image path, return no image path and log "image reference must be relative".
+    #   Do not check file existence.
+    # Acceptance Criteria [drive]:
+    #   Reject a drive-qualified image path, return no image path and log "image reference must be
+    #   relative".
+    #   Do not check file existence.
+    # Acceptance Criteria [parent]:
+    #   Reject a parent-directory traversal reference, return no image path and log "invalid image
+    #   reference".
+    #   Do not check file existence.
+    # Acceptance Criteria [backslash]:
+    #   Reject a backslash-separated reference, return no image path and log "invalid image reference".
+    #   Do not check file existence.
+    # Acceptance Criteria [outside]:
+    #   Reject a reference outside vehicle_images, return no image path and log "image reference is outside
+    #   vehicle_images".
+    #   Do not check file existence.
+    # Acceptance Criteria [extension]:
+    #   Reject an unsupported GIF extension, return no image path and log "unsupported image extension".
+    #   Do not check file existence.
+    # Acceptance Criteria [missing]:
+    #   For a valid PNG path whose file is missing, check file existence once, return no image path and log
+    #   "referenced image file not found".
+    # Acceptance Criteria [valid]:
+    #   Accept an existing relative PNG reference with an uppercase extension; check file existence once and
+    #   return the full resolved path.
     root = tmp_path.resolve()
     if case == "absolute":
         reference = str(root / "vehicle_images" / "a.png")
@@ -96,6 +163,9 @@ def test_image_reference_decisions(reference, case, tmp_path):
 
 
 def test_image_root_escape(tmp_path):
+    # Acceptance Criteria:
+    #   If vehicle_images resolves outside the inventory storage root, return no image path and log
+    #   "vehicle_images resolves outside inventory storage".
     root = tmp_path / "storage"
     fake_outside = tmp_path / "outside"
     # Avoid symlink privilege requirements on Windows.
@@ -107,5 +177,10 @@ def test_image_root_escape(tmp_path):
 
 @pytest.mark.parametrize("error", [OSError("unavailable"), RuntimeError("symlink loop")])
 def test_image_resolution_exception(error, tmp_path):
+    # Acceptance Criteria [error0]:
+    #   If resolving a path raises OSError, return no image path without propagating the error.
+    # Acceptance Criteria [error1]:
+    #   If resolving a path raises RuntimeError (symlink loop), return no image path without propagating the
+    #   error.
     with patch.object(Path, "resolve", side_effect=error):
         assert ir.resolve_image_reference("vehicle_images/a.png", tmp_path) is None

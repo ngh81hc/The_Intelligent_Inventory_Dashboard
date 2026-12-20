@@ -1,5 +1,5 @@
 """Read access to mock vehicle records and their local image references."""
-from observability import observe
+from observability import observe, record_scope
 import json
 import logging
 from pathlib import Path, PureWindowsPath
@@ -68,14 +68,15 @@ def get_vehicles(path: Path = INVENTORY_PATH) -> list[dict]:
     with path.open("r", encoding="utf-8") as file:
         vehicles = json.load(file)
 
-    return [
-        {
-            **vehicle,
-            "image_path": resolve_image_reference(
-                vehicle.get("image_ref"),
-                path.parent,
-                vehicle.get("vin", "unknown")
-            )
-        }
-        for vehicle in vehicles
-    ]
+    records = []
+    for vehicle in vehicles:
+        with record_scope():
+            records.append({
+                **vehicle,
+                "image_path": resolve_image_reference(
+                    vehicle.get("image_ref"),
+                    path.parent,
+                    vehicle.get("vin", "unknown")
+                )
+            })
+    return records

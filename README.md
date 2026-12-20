@@ -203,17 +203,25 @@ their original format.
 | Pillar | Implementation |
 | --- | --- |
 | Logging | Timestamped event blocks with severity, component, flow, operation, message and outcome. |
-| Metrics | `Duration` in milliseconds and `RecordCount` when applicable; operation success/failure counts can be derived from logged outcomes. |
+| Metrics | `Duration` in milliseconds, `RecordCount` when applicable, and explicit `SuccessCount` / `FailureCount` of records at completion. |
 | Tracing | UUID correlation IDs and nesting depths propagated across application components using Python ContextVar. |
 
 `Duration` is written on completion; `RecordCount` is the number of
 records returned, processed or affected by that specific operation where
-applicable (including zero). It is not a cumulative counter. To calculate
-success/failure totals, count `Outcome=SUCCESS` or `Outcome=FAILURE` on
-`Event=operation.completed`, `Depth=0` and the relevant root operation.
-Do not count nested calls, UI completion events or the separately measured
-inventory summary again. Separate SuccessCount/FailureCount fields are
-unnecessary. Tracing is local rather than distributed.
+applicable (including zero). It is not a cumulative counter.
+`SuccessCount` counts records successfully returned or affected by that
+specific operation (equal to `RecordCount` on success); filtered-out records
+are not failures. `FailureCount` counts identifiable failed record attempts:
+a rejected or failed single-record action save is 1; a known malformed record
+aborting an atomic batch is 1. An aborted batch returns no successful records.
+An IO or malformed-file failure before individual records are identified
+records both counts as 0, while `Outcome=FAILURE` still identifies the failed
+operation. Missing images with a retained vehicle record are non-fatal.
+Start events and standalone warnings carry no count metrics; completed UI
+interactions with no record result or skipped status use 0/0. For aggregated
+record metrics, use only `Event=operation.completed`, `Depth=0` and the
+relevant root operation; never sum nested and UI completions again.
+Tracing is local rather than distributed.
 
 ### Log rotation and retention
 

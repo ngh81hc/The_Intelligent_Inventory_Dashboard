@@ -1,5 +1,5 @@
 """Stock age calculation and aging classification."""
-from observability import observe
+from observability import observe, record_scope
 from datetime import date
 
 
@@ -32,15 +32,16 @@ def analyze_aging(
 
     for vehicle in vehicles:
 
-        stock_age = calculate_stock_age(
-            vehicle["arrival_date"],
-            reference_date
-        )
+        with record_scope():
+            stock_age = calculate_stock_age(
+                vehicle["arrival_date"],
+                reference_date
+            )
 
-        results.append({
-            "vin": vehicle["vin"],
-            "stock_age": stock_age,
-            "is_aging": stock_age > AGING_THRESHOLD_DAYS
-        })
+            results.append({
+                "vin": vehicle["vin"],
+                "stock_age": stock_age,
+                "is_aging": stock_age > AGING_THRESHOLD_DAYS
+            })
 
     return results

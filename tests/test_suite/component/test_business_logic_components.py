@@ -49,7 +49,7 @@ class TestAgingComponent(OperationTracingCase):
         with self.assertRaises(ValueError):
             aging.analyze_aging([{"vin": "CT-A", "arrival_date": "not-a-date"}],
                                 date(2026, 12, 18))
-        self.assert_trace("DF-01", ("aging.analyze",), 0, success=False)
+        self.assert_trace("DF-01", ("aging.analyze",), 0, success=False, failed_count=1)
         self.assertEqual(self.completed()[0]["error_type"], "ValueError")
         self.capture.entries.clear()
         self.assertEqual(aging.analyze_aging([], date(2026, 12, 18)), [])
@@ -202,6 +202,7 @@ class TestActionComponent(OperationTracingCase):
         self.assertEqual(self.records, original)
         self.assertEqual(len(self.completed()), 3)
         self.assertTrue(all(e["outcome"] == "failure" and e["record_count"] == 0
+                            and e["success_count"] == 0 and e["failure_count"] == 1
                             for e in self.completed()))
         self.assertIsNone(obs._CONTEXT.get())
 
@@ -214,7 +215,7 @@ class TestActionComponent(OperationTracingCase):
         self.assertFalse(result["success"])
         self.assertIsNone(result["record"])
         self.assertEqual(self.records, original)
-        self.assert_trace("DF-02.2", ("actions.validate_and_save",), 0, success=False)
+        self.assert_trace("DF-02.2", ("actions.validate_and_save",), 0, success=False, failed_count=1)
         self.capture.entries.clear()
         self.persist.side_effect = self._fake_upsert
         self.assertTrue(actions.save_action("CT-A", "Reduce price")["success"])

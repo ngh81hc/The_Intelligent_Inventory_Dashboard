@@ -1,6 +1,7 @@
 """Run the isolated Unit Test suite and generate C0 and C1 coverage reports."""
 import json
 import ast
+import re
 from datetime import datetime
 from time import perf_counter
 import os
@@ -27,6 +28,34 @@ def run_coverage(environment: dict[str, str], *args: str) -> int:
 
 def percentage(covered: int, total: int) -> str:
     return f"{100 * covered / total:.2f}%" if total else "N/A"
+
+
+def read_acceptance_criteria(source: str, node: ast.FunctionDef) -> dict[str | None, str]:
+    """Read the reviewed criteria comments directly inside a UT function.
+
+    Ordinary tests use "# Acceptance Criteria:". Parameterized tests use
+    "# Acceptance Criteria [pytest-id]:" for each collected parameter case.
+    The following "#   ..." lines are plain-English expected outcomes.
+    """
+    blocks = {}
+    active = False
+    parameter = None
+    first = node.body[0]
+    first_line = min([first.lineno] + [d.lineno for d in getattr(first, "decorator_list", [])])
+    for line in source.splitlines()[node.lineno:first_line - 1]:
+        comment = line.lstrip()
+        header = re.fullmatch(r"# Acceptance Criteria(?: \[(.*)\])?:", comment)
+        if header:
+            parameter = header.group(1)
+            if parameter in blocks:
+                raise ValueError(f"Duplicate acceptance criteria for {node.name}: {parameter}")
+            blocks[parameter] = []
+            active = True
+        elif active and comment.startswith("#   "):
+            blocks[parameter].append(comment[4:].strip())
+        else:
+            active = False
+    return {key: " ".join(lines) for key, lines in blocks.items()}
 
 
 def main() -> int:
@@ -59,16 +88,35 @@ def main() -> int:
         print(collected.stdout + collected.stderr, file=sys.stderr)
         return collected.returncode
     cases = []
-    for line in collected.stdout.splitlines():
-        if not line.startswith("tests/test_suite/unit/") or "::" not in line:
-            continue
-        module, *parts = line.split("::")
-        node = ast.parse((PROJECT_ROOT / module).read_text(encoding="utf-8"))
-        for name in parts:
-            node = next(child for child in node.body if getattr(child, "name", None) == name.split("[")[0])
-        objective = parts[-1].removeprefix("test_").replace("_", " ")
-        checks = [ast.unparse(n) for n in ast.walk(node) if isinstance(n, ast.Assert) or isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and (n.func.attr.startswith("assert") or n.func.attr == "raises")]
-        cases.append(TestCaseSpec(f"UT-{len(cases)+1:03d}", line, objective, " ; ".join(checks) or "Test completes without assertion or unexpected exception; inspect steps."))
+    criteria_by_test = {}
+    seen_parameters = {}
+    try:
+        for line in collected.stdout.splitlines():
+            if not line.startswith("tests/test_suite/unit/") or "::" not in line:
+                continue
+            base, separator, suffix = line.partition("[")
+            parameter = suffix[:-1] if separator else None
+            if base not in criteria_by_test:
+                module, *parts = base.split("::")
+                source = (PROJECT_ROOT / module).read_text(encoding="utf-8")
+                node = ast.parse(source)
+                for name in parts:
+                    node = next(child for child in node.body if getattr(child, "name", None) == name)
+                criteria_by_test[base] = read_acceptance_criteria(source, node)
+                seen_parameters[base] = set()
+            criteria = criteria_by_test[base].get(parameter)
+            if not criteria:
+                raise ValueError(f"Missing reviewed Acceptance Criteria: {line}")
+            seen_parameters[base].add(parameter)
+            objective = line.split("::")[-1].removeprefix("test_").replace("_", " ")
+            cases.append(TestCaseSpec(f"UT-{len(cases)+1:03d}", line, objective, criteria))
+        for base, blocks in criteria_by_test.items():
+            unused = set(blocks) - seen_parameters[base]
+            if unused:
+                raise ValueError(f"Unused Acceptance Criteria for {base}: {unused}")
+    except (OSError, SyntaxError, StopIteration, ValueError) as exc:
+        print(f"Cannot prepare Unit Test report: {exc}", file=sys.stderr)
+        return 1
     if not cases:
         return 1
     started_at = datetime.now().astimezone()

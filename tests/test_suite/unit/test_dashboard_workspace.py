@@ -20,6 +20,35 @@ SUMMARY={"total_count":2,"aging_count":1,"non_aging_count":1,"aging_rate":50.0}
     (ALL,ROWS,True,False,"action"),
 ],ids=["all","make-only","model-only","age-only","empty-filter","opening-with-pending","inventory-error","filter-error","action-error"])
 def test_workspace_orchestration(criteria,filtered,opened,pending,error):
+    # Acceptance Criteria [all]:
+    #   With all filters at All on initial opening, request inventory once, render two vehicles and retrieve
+    #   actions for A and B.
+    #   Render the overall KPI summary once, no filtered-count caption; retain action fragment action_A.
+    # Acceptance Criteria [make-only]:
+    #   With Make=Toyota, request inventory twice and render the one matching vehicle A.
+    #   Retrieve actions only for A, render overall KPIs once, show one result caption and retain action_A.
+    # Acceptance Criteria [model-only]:
+    #   With Model=Camry, request inventory twice and render the one matching vehicle A.
+    #   Retrieve actions only for A, render overall KPIs once, show one result caption and retain action_A.
+    # Acceptance Criteria [age-only]:
+    #   With Stock Age=More than 90 days, request inventory twice and render only A.
+    #   Retrieve actions only for A, render overall KPIs once, show one result caption and retain action_A.
+    # Acceptance Criteria [empty-filter]:
+    #   For a filter matching no vehicles, request inventory twice and render no vehicle or filtered-count
+    #   caption.
+    #   Render overall KPIs, show an info notice, skip action retrieval and leave no action fragments.
+    # Acceptance Criteria [opening-with-pending]:
+    #   When opening with a pending interaction and all filters at All, request inventory once, render both
+    #   vehicles and retrieve actions for A and B.
+    #   Render overall KPIs once, no filtered-count caption; retain action_A.
+    # Acceptance Criteria [inventory-error]:
+    #   If initial inventory retrieval fails, display one error, render no vehicles and do not render KPIs.
+    # Acceptance Criteria [filter-error]:
+    #   If filtered inventory retrieval fails, display one error, render no vehicles and do not render KPIs.
+    # Acceptance Criteria [action-error]:
+    #   If action retrieval fails, still render two vehicles and overall KPIs; request inventory once and
+    #   attempt action retrieval for A and B.
+    #   Show one warning, clear the action map and action fragments; show no filtered-count caption.
     state={"dashboard_opened":opened}
     if opened:
         state["editing_vin"]="A"

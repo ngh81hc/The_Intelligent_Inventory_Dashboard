@@ -43,6 +43,23 @@ _CONTEXT: ContextVar[OperationContext | None] = ContextVar(
     "inventory_operation_context", default=None
 )
 
+# A batch returns atomically. If a specific record causes it to fail, retain
+# the exception identity across nested boundaries until the root exits.
+_RECORD_FAILURE: ContextVar[Exception | None] = ContextVar(
+    "inventory_record_failure", default=None
+)
+
+
+@contextmanager
+def record_scope():
+    """Identify a failed record without swallowing errors or changing results."""
+    try:
+        yield
+    except Exception as exc:
+        if _CONTEXT.get() is not None:
+            _RECORD_FAILURE.set(exc)
+        raise
+
 
 # The interaction ID survives a Streamlit callback/rerun via session state.
 # The override is scoped to one flow and never changes nested flow names.
@@ -103,7 +120,7 @@ def record_fields(record: logging.LogRecord) -> dict:
         "message": record.getMessage(),
     }
     for field in ("outcome", "duration_ms", "record_count",
-                  "error_type"):
+                  "success_count", "failure_count", "error_type"):
         if hasattr(record, field):
             payload[field] = getattr(record, field)
     details = getattr(record, "user_details", None)
@@ -162,6 +179,8 @@ class StructuredFormatter(logging.Formatter):
             ("depth", "Depth", ""),
             ("duration_ms", "Duration", "ms"),
             ("record_count", "RecordCount", ""),
+            ("success_count", "SuccessCount", ""),
+            ("failure_count", "FailureCount", ""),
             ("error_type", "Error", ""),
         ):
             if fields.get(key) is not None:
@@ -184,6 +203,7 @@ def _interaction_event(
     interaction: UserInteraction, event: str, outcome: str,
     message: str, count: int | None = None,
     details: dict[str, str] | None = None,
+    failed_count: int = 0,
 ) -> None:
     token = _CONTEXT.set(OperationContext(
         interaction.correlation_id, interaction.flow, interaction.operation, 0
@@ -199,6 +219,8 @@ def _interaction_event(
             extra["duration_ms"] = round((perf_counter() - interaction.started) * 1000, 3)
             if count is not None:
                 extra["record_count"] = count
+            extra["success_count"] = (count or 0) if outcome == "success" else 0
+            extra["failure_count"] = failed_count if outcome == "failure" else 0
         level = (logging.ERROR if outcome == "failure" else
                  logging.WARNING if outcome == "skipped" else logging.INFO)
         logging.getLogger(interaction.component).log(level, message, extra=extra)
@@ -221,11 +243,12 @@ def begin_user_interaction(flow: str, operation: str, message: str,
 def finish_user_interaction(interaction: UserInteraction | None,
                             outcome: str = "success", count: int | None = None, *,
                             message: str | None = None,
-                            details: dict[str, str] | None = None) -> None:
+                            details: dict[str, str] | None = None,
+                            failed_count: int = 0) -> None:
     if interaction is not None:
         _interaction_event(interaction, "user.completed", outcome,
                            message if message is not None else interaction.message,
-                           count, details)
+                           count, details, failed_count)
 
 
 # [RQ-5-4]
@@ -449,12 +472,15 @@ def _completed_count(result: object) -> int | None:
 # [RQ-5-1] [RQ-5-2] [RQ-5-3] [RQ-5-4] [RQ-5-5]
 # [RQ-5-6]
 # Observe component boundaries, propagate CID, and record completion duration/count/outcome.
-def observe(flow: str, operation: str):
+def observe(flow: str, operation: str, *, single_record: bool = False):
     """Instrument a synchronous component boundary without changing its API.
 
     A root call creates a UUID; nested calls inherit it and the root flow.
-    Depth 0 identifies flow-level completions for aggregate operation metrics.
-    The ContextVar isolates concurrent requests and is reset on every exit.
+    Depth 0 identifies flow-level completions for aggregate record metrics.
+    Successful counts are returned/affected records, not operation totals.
+    A known failing record counts once; an unknown file/batch failure counts
+    zero identified records, with Outcome=FAILURE. Atomic batches produce no
+    successful output on failure. The ContextVars are reset on every root exit.
     """
     def decorate(function):
         logger = logging.getLogger(function.__module__)
@@ -470,14 +496,17 @@ def observe(flow: str, operation: str):
                 depth=parent.depth + 1 if parent else 0,
             )
             token = _CONTEXT.set(context)
+            failure_token = _RECORD_FAILURE.set(None) if parent is None else None
             started = perf_counter()
 
-            def complete(success, count, error_type=None):
+            def complete(success, count, error_type=None, failed_count=0):
                 fields = {
                     "event": "operation.completed",
                     "outcome": "success" if success else "failure",
                     "duration_ms": round((perf_counter() - started) * 1000, 3),
                     "record_count": count,
+                    "success_count": (count or 0) if success else 0,
+                    "failure_count": failed_count if not success else 0,
                 }
                 if error_type:
                     fields["error_type"] = error_type
@@ -496,7 +525,8 @@ def observe(flow: str, operation: str):
                 try:
                     result = function(*args, **kwargs)
                 except Exception as exc:
-                    complete(False, 0, type(exc).__name__)
+                    failed_count = int(single_record or _RECORD_FAILURE.get() is exc)
+                    complete(False, 0, type(exc).__name__, failed_count)
                     raise
 
                 # Action Management returns failure results rather than
@@ -504,9 +534,12 @@ def observe(flow: str, operation: str):
                 success = not (
                     isinstance(result, dict) and result.get("success") is False
                 )
-                complete(success, _completed_count(result))
+                complete(success, _completed_count(result),
+                         failed_count=int(single_record and not success))
                 return result
             finally:
+                if failure_token is not None:
+                    _RECORD_FAILURE.reset(failure_token)
                 _CONTEXT.reset(token)
 
         return wrapped

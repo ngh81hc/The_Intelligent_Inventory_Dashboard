@@ -1,5 +1,5 @@
 """Read and write access to proposed action records."""
-from observability import observe
+from observability import observe, record_scope
 import json
 from pathlib import Path
 
@@ -28,10 +28,12 @@ def get_actions(
         actions = json.load(file)
 
     if vins is not None:
-        actions = [
-            action for action in actions
-            if action["vin"] in vins
-        ]
+        selected = []
+        for action in actions:
+            with record_scope():
+                if action["vin"] in vins:
+                    selected.append(action)
+        actions = selected
 
     return actions
 
@@ -39,7 +41,7 @@ def get_actions(
 # [RQ-1-3] [RQ-1-4] [RQ-1-6] [RQ-2-6] [RQ-2-8]
 # [RQ-3-3] [RQ-5-5]
 # Insert or replace a record by VIN and persist via atomic file replacement.
-@observe("DF-02.2", "actions.repository.upsert")
+@observe("DF-02.2", "actions.repository.upsert", single_record=True)
 def upsert_action(
     record: dict,
     path: Path = ACTION_PATH

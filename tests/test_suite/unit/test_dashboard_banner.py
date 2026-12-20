@@ -9,6 +9,9 @@ from presentation import dashboard
 
 class TestDashboardLayout(unittest.TestCase):
     def test_banner_falls_back_to_safe_wordmark_for_missing_logo(self):
+        # Acceptance Criteria:
+        #   Render two fallback wordmarks for the two unique makes (Toyota and Future <Make>).
+        #   Escape angle brackets in the make name; no raw <Make> markup remains.
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(dashboard, "BRAND_LOGO_DIR", Path(directory)):
                 with patch.object(dashboard.st, "html") as render:

@@ -35,7 +35,7 @@ class OperationTracingCase(unittest.TestCase):
         return [entry for entry in self.capture.entries
                 if entry["event"] == "operation.completed"]
 
-    def assert_trace(self, flow, operations, count, success=True):
+    def assert_trace(self, flow, operations, count, success=True, failed_count=0):
         entries = self.completed()
         self.assertEqual({entry["flow"] for entry in entries}, {flow})
         self.assertEqual({entry["operation"] for entry in entries}, set(operations))
@@ -45,8 +45,16 @@ class OperationTracingCase(unittest.TestCase):
         root = [entry for entry in entries if entry["depth"] == 0]
         self.assertEqual(len(root), 1)
         self.assertEqual(root[0]["record_count"], count)
-        self.assertNotIn("success_count", root[0])
-        self.assertNotIn("failure_count", root[0])
+        self.assertEqual(root[0]["success_count"], count if success else 0)
+        self.assertEqual(root[0]["failure_count"], failed_count)
         self.assertEqual(root[0]["outcome"], "success" if success else "failure")
-        self.assertTrue(all(entry["duration_ms"] >= 0 for entry in entries))
+        for entry in entries:
+            self.assertGreaterEqual(entry["duration_ms"], 0)
+            if entry["outcome"] == "success":
+                self.assertEqual(entry["success_count"], entry["record_count"] or 0)
+                self.assertEqual(entry["failure_count"], 0)
+            else:
+                self.assertEqual(entry["success_count"], 0)
+                self.assertIn(entry["failure_count"], (0, 1))
         self.assertIsNone(obs._CONTEXT.get())
+        self.assertIsNone(obs._RECORD_FAILURE.get())

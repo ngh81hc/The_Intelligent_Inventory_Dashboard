@@ -138,7 +138,7 @@ REGRESSION_CASES = [
         "REG-021",
         'tests/test_suite/component/test_observability_component.py::TestOperationTracing::test_readable_event_blocks_have_one_blank_line_and_trace_fields',
         'Verify readable structured log blocks',
-        'Exactly two blocks separated by one blank line; shared CID, STARTED/SUCCESS, count and duration fields follow the approved format; no redundant counters.',
+        'Exactly two blocks separated by one blank line; shared CID, STARTED/SUCCESS, count and duration fields follow the approved format; completion has SuccessCount=4 and FailureCount=0, start has neither.',
     ),
     RegressionCase(
         "REG-022",
@@ -174,7 +174,7 @@ REGRESSION_CASES = [
         "REG-027",
         'tests/test_suite/component/test_observability_component.py::TestLogStorage::test_retention_deletes_only_files_older_than_seven_days',
         'Apply seven-day log retention',
-        'Only eligible files strictly older than seven days are deleted; boundary, recent and unrelated files remain.',
+        'Only eligible files last modified strictly more than seven days earlier are deleted; boundary, recent and unrelated files remain.',
     ),
     RegressionCase(
         "REG-028",
@@ -277,25 +277,25 @@ REGRESSION_CASES = [
         "REG-044",
         'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_df01_traces_inventory_repository_aging_and_ui',
         'Trace the DF-01 inventory flow',
-        '40 records are returned; UI, inventory processing, repository read and aging analysis share one CID and have correct completion outcome, count and duration.',
+        '40 records are returned; UI, inventory processing, repository read and aging analysis share one CID and have correct completion outcome, duration and record-level counts (40/0 at each boundary).',
     ),
     RegressionCase(
         "REG-045",
         'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_df02_save_and_retrieve_have_distinct_ids_and_use_temp_storage',
         'Trace DF-02 save and retrieval independently',
-        'Save and retrieve one action using temporary storage; each flow traces its expected component operations and uses a different CID.',
+        'Save and retrieve one action using temporary storage; each flow traces its expected component operations, correct record success/failure counts and a different CID.',
     ),
     RegressionCase(
         "REG-046",
         'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_failed_validation_is_not_reported_as_success',
         'Trace failed action validation',
-        'The validation returns failure; DF-02.2 completes with zero records and a failure outcome, and a WARNING is logged.',
+        'The validation returns failure; DF-02.2 completes with zero successful records, FailureCount=1 and a failure outcome, and a WARNING is logged.',
     ),
     RegressionCase(
         "REG-047",
         'tests/test_suite/component_integration/test_observability_integration.py::TestOperationTracing::test_inventory_io_failure_is_logged_and_context_is_reset',
         'Trace inventory read failures',
-        'A missing file raises FileNotFoundError; all expected DF-01 completions record ERROR/failure, zero records and clear tracing context.',
+        'A missing file raises FileNotFoundError; all expected DF-01 completions record ERROR/failure, zero identified records (SuccessCount=0, FailureCount=0) and clear tracing context.',
     ),
     RegressionCase(
         "REG-048",

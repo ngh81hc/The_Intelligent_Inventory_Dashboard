@@ -122,7 +122,7 @@ def request_actions(vins: list[str]) -> list[dict]:
 
 # [RQ-1-3] [RQ-2-1] [RQ-3-3] [RQ-5-4] [RQ-5-5]
 # Start the observed DF-02.2 save and return the operation result.
-@observe("DF-02.2", "action.save_request")
+@observe("DF-02.2", "action.save_request", single_record=True)
 def request_action_save(vin: str, proposed_action: str) -> dict:
     return save_action(vin, proposed_action)
 
@@ -414,14 +414,14 @@ def persist_action_edit(vin: str, vehicle_label: str) -> None:
             result = request_action_save(vin, proposed_action)
     except Exception:
         finish_user_interaction(
-            interaction, outcome="failure", count=0,
+            interaction, outcome="failure", count=0, failed_count=1,
             message="User action save failed; no successful save confirmed",
         )
         raise
 
     if not result["success"]:
         finish_user_interaction(
-            interaction, outcome="failure", count=0,
+            interaction, outcome="failure", count=0, failed_count=1,
             message="User action save failed; no successful save confirmed",
         )
         st.session_state["action_error"] = result["message"]

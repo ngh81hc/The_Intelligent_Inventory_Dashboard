@@ -145,6 +145,8 @@ class TestOperationTracing(OperationTracingCase):
         self.assertEqual({op: sum(e["operation"] == op for e in user)
                           for op in expected}, expected)
         self.assertTrue(all(e["outcome"] == "success" for e in user))
+        self.assertTrue(all(e["success_count"] == (e.get("record_count") or 0)
+                            and e["failure_count"] == 0 for e in user))
         for entry in user:
             related = [r for r in self.capture.entries
                        if r["correlation_id"] == entry["correlation_id"]]
@@ -215,6 +217,7 @@ class TestOperationTracing(OperationTracingCase):
         self.assertEqual(completed["outcome"], "failure")
         self.assertEqual(completed["level"], "ERROR")
         self.assertEqual(completed["record_count"], 0)
+        self.assertEqual((completed["success_count"], completed["failure_count"]), (0, 1))
         self.assertEqual(completed["user_details"]["PreviousAction"], "Not yet")
         self.assertEqual(completed["user_details"]["NewAction"], "Reduce price")
         self.assertIn("no successful save confirmed", completed["message"])

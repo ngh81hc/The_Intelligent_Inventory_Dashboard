@@ -34,7 +34,7 @@ CT_CASES = [
         "CT-004",
         'tests/test_suite/component/test_observability_component.py::TestOperationTracing::test_readable_event_blocks_have_one_blank_line_and_trace_fields',
         'Verify readable structured log blocks',
-        'Exactly two blocks separated by one blank line; shared CID, STARTED/SUCCESS, count and duration fields follow the approved format; no redundant counters.',
+        'Exactly two blocks separated by one blank line; shared CID, STARTED/SUCCESS, count and duration fields follow the approved format; completion has SuccessCount=4 and FailureCount=0, start has neither.',
     ),
     TestCaseSpec(
         "CT-005",
@@ -70,7 +70,7 @@ CT_CASES = [
         "CT-010",
         'tests/test_suite/component/test_observability_component.py::TestLogStorage::test_retention_deletes_only_files_older_than_seven_days',
         'Apply seven-day log retention',
-        'Only eligible files strictly older than seven days are deleted; boundary, recent and unrelated files remain.',
+        'Only eligible files last modified strictly more than seven days earlier are deleted; boundary, recent and unrelated files remain.',
     ),
     TestCaseSpec(
         "CT-011",
