@@ -20,3 +20,4 @@ Thumbs.db
 
 # Generated local observability logs
 /logs/
+/tests/logs/

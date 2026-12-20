@@ -1,47 +1,177 @@
 # Test Strategy — Intelligent Inventory Dashboard
 
-Architecture baseline: V5.5
+| Document Information | Value |
+| --- | --- |
+| Architecture baseline | V5.5 |
+| System Design baseline | V1.2 |
+| UI baseline | Revision 15 |
+| Review date | 2026-12-20 |
+| State | Test restructuring complete; regression passed; unit-test expansion pending |
 
-## Strategy
+## 1. Strategy
 
 **Risk-based Continuous Testing with Progressive Test Automation.**
 
+Define and review test scenarios against approved requirements. Automate stable business-critical scenarios early, execute a selected regression suite continuously, and expand the test coverage at each test level as implementation stabilizes. Separate test intent from implementation details to reduce unnecessary maintenance during GenAI-assisted development.
+
 | Phase | Focus |
 | --- | --- |
-| During development | Define requirement-based scenarios early and continuously run stable, business-critical regression tests. |
-| Feature freeze | Expand implementation-dependent unit and integration coverage; review failure paths and code quality. |
-| Before release | Perform browser-based system and UI/UX testing and review requirement coverage. |
+| During development | Maintain stable, requirement-based core regression tests. |
+| Feature freeze (current phase) | Maintain the reorganized test levels and dedicated regression runner. Complete and review the Unit Test suite first. |
+| Subsequent verification | Review component, component integration and UI test coverage. Map requirements to test cases and close identified gaps. |
+| Before release | Complete browser-based system tests, review requirement traceability, and execute final regression on Windows. |
 
-## Core regression scope
+## 2. Test levels and directory structure
 
-| Test file | Scope | Level | Cases at this baseline |
-| --- | --- | --- | ---: |
-| test_aging_stock_identification.py | Stock age, strict >90-day rule, recalculation and empty inventory | Unit | 4 |
-| test_inventory_management.py | Record enrichment, make/model/age filters, combined filters and no results | Component integration | 5 |
-| test_action_management.py | Action retrieval, input validation, persistence outcome and failures with an isolated repository boundary, including an explicit blank | Unit | 6 |
-| test_repositories.py | Read-only inventory retrieval, action creation, updating by VIN and filtered retrieval with temporary JSON files | Component (real local storage) | 5 |
-| test_vehicle_images.py | Mock inventory integrity, image references and aging/filter interactions | Component / integration | 6 |
-| test_dashboard_vehicle_images.py | Image display, filtering and missing/unreadable image fallback | UI-oriented integration | 2 |
-| test_dashboard_actions.py | Action eligibility, create/update/cancel, failure handling, refresh isolation, filtering, independent actions for same-model units, and blank/hidden action states | UI-oriented integration | 7 |
-| test_inventory_kpis.py | Overall counts and aging rate, empty inventory, fixed KPI scope during filtering, retrieval failure | Unit / UI-oriented integration | 7 |
-| test_dashboard_layout.py | KPI/header separation, sidebar links and placeholders, clear filters and positive list height guard | UI-oriented integration | 4 |
-| **Total** | | | **46** |
-
-## Execution and maintenance
-
-From the project root, in the activated Python environment:
-
-```cmd
-python -m pytest -v
+```text
+tests/
+├── unit/
+├── component/
+├── component_integration/
+├── ui/
+├── system/
+├── logs/                  # Generated during regression execution; excluded from Git
+├── _observability_helpers.py # Shared logging capture fixture
+├── run_regression.py      # Executable regression test-suite manifest
+└── TEST_STRATEGY.md
 ```
 
-- Mandatory working agreement: execute the entire core regression suite after every application code update and before each commit; investigate unexpected failures against approved requirements rather than changing expected results to make tests pass.
-- Fixed-date, synthetic records avoid dependence on the current day and on incidental mock inventory values. Repository persistence tests and dashboard Action tests use temporary action stores, not the demo action file.
-- Mock-dataset integrity checks explicitly verify 40 unique VINs, 25 distinct model combinations, 15 repeated models, and 2–4 units per make. These checks are dataset-specific, not general functional requirements; update them deliberately if the mock dataset changes.
-- AppTest simulates Streamlit interactions; it does not verify real-browser rendering, smoothness or responsive layout. Final browser-based and requirement-coverage verification remain pending.
-- The action eligibility rule is enforced by the Presentation Layer in the approved frontend architecture; these Unit Tests do not imply server-side eligibility enforcement.
+| Test level | Scope | Test approach |
+| --- | --- | --- |
+| Unit Test (UT) | Individual functions or classes across the application layers, including pure business rules and observability helpers. | Isolate the unit under test; simulate external dependencies where appropriate. Verify normal, boundary, empty and invalid inputs, failure handling, and expected outputs or side effects. |
+| Component Test | Individual architectural components with their own relevant implementation resources. | Exercise repositories with temporary JSON and image fixtures, and logging components with temporary log files. Verify component contracts and persistence behavior. |
+| Component Integration Test | Interaction between two or more actual application components. | Exercise DF-01, DF-02.1 and DF-02.2 across relevant business logic and repositories; simulate only dependencies outside the intended integration scope. |
+| UI Test | Dashboard interaction, widget state and presentation behavior. | Use Streamlit AppTest for automated UI interactions and component-level rendering checks. Use real-browser checks for visual layout, responsiveness and scrolling where needed. |
+| System Test | Complete application behavior in a running browser-based environment. | Execute dealership-manager scenarios end to end against the local mock backend, including inventory filters, aging identification, proposed actions, persistence after reload, and observability. Document manual cases separately; automate system cases when justified. |
 
-## GenAI collaboration record — development/testing
+The distinction between Unit Test and Component Test is an agreed project convention based on the degree of isolation. Regression is an execution purpose, not a separate test level.
+
+## 3. Current automated baseline
+
+The original source baseline contained 71 automated test methods across ten files. Restructuring has preserved all 71 test methods and their test intent, without adding or removing any cases. Only the file locations, application fixture paths and shared test helper organization have changed.
+
+| Test level | Automated regression methods |
+| --- | ---: |
+| Unit | 17 |
+| Component | 17 |
+| Component integration | 15 |
+| UI | 22 |
+| System | 0 |
+| **Total** | **71** |
+
+### Current test inventory
+
+| Test level | Test file (relative to tests/) | Methods |
+| --- | --- | ---: |
+| Unit | `unit/test_action_management.py` | 6 |
+| Unit | `unit/test_aging_stock_identification.py` | 4 |
+| Unit | `unit/test_dashboard_banner.py` | 1 |
+| Unit | `unit/test_inventory_kpis.py` | 4 |
+| Unit | `unit/test_observability_unit.py` | 2 |
+| Component | `component/test_inventory_image_repository.py` | 2 |
+| Component | `component/test_observability_component.py` | 10 |
+| Component | `component/test_repositories.py` | 5 |
+| Component integration | `component_integration/test_inventory_image_processing.py` | 4 |
+| Component integration | `component_integration/test_inventory_management.py` | 5 |
+| Component integration | `component_integration/test_observability_integration.py` | 6 |
+| UI | `ui/test_dashboard_actions.py` | 7 |
+| UI | `ui/test_dashboard_kpis.py` | 3 |
+| UI | `ui/test_dashboard_layout.py` | 5 |
+| UI | `ui/test_dashboard_observability.py` | 5 |
+| UI | `ui/test_dashboard_vehicle_images.py` | 2 |
+| **Total** | | **71** |
+
+### Regression verification
+
+| Check | Result |
+| --- | --- |
+| Baseline before restructuring | 71 passed, 62 subtests passed |
+| Regression after restructuring | **71 passed, 62 subtests passed, 0 failed** (10.95 s) |
+| Regression manifest and pytest discovery | 71 distinct selected node IDs; all 71 collected methods match |
+| Test logic preservation | All 71 test method bodies reconciled; only required application fixture paths changed |
+| Runtime log isolation | Test logs generated in tests/logs/; seeded runtime log files, including an expired file, were not changed or deleted |
+| Mock inventory and action persistence | All data-layer source files and stored data/assets remained byte-identical, excluding generated bytecode caches |
+| Environment | Local Linux review environment, Python 3.12.16, Streamlit 1.68.0, pytest 9.2.0; Windows verification remains pending |
+
+Subtests exercise additional cases within test methods and are not added to the 71-method count. These results do not establish complete requirement coverage or completion of formal System Testing.
+
+## 4. Regression execution
+
+`tests/run_regression.py` acts as an executable test-suite manifest. It contains an explicit list of individual pytest node IDs and invokes pytest with that selection. It returns the test runner's exit code, so execution failures can be detected.
+
+The initial manifest retains all 71 existing test methods. New tests are not automatically included; add their node IDs after review. Review new tests for inclusion based on business criticality, risk, recurrence of defects and execution time. Remove or replace a regression case only after reviewing its test intent and maintaining equivalent coverage.
+
+Commands from the project root, using the activated Python environment:
+
+| Purpose | Command |
+| --- | --- |
+| Execute the selected automated regression suite | `python tests/run_regression.py` |
+| Execute all discovered automated tests | `python -m pytest -v` |
+| Execute Unit Tests only | `python -m pytest tests/unit -v` |
+| Execute Component Tests only | `python -m pytest tests/component -v` |
+| Execute Component Integration Tests only | `python -m pytest tests/component_integration -v` |
+| Execute UI Tests only | `python -m pytest tests/ui -v` |
+
+Manual system tests are executed and recorded separately and are not claimed as automated regression results.
+
+**Execution gate:** Run the selected core regression suite after every application code update and before each commit. Investigate unexpected failures against the approved requirements instead of weakening assertions to obtain a passing result.
+
+## 5. Test environment and isolation
+
+| Area | Approach |
+| --- | --- |
+| Application runtime logs | Continue writing to the existing `logs/` directory. |
+| Regression test logs | The regression runner sets `DASHBOARD_LOG_DIR` to `tests/logs/` in the pytest subprocess before application logging is initialized. Preserve the existing log format, rotation and retention behavior. |
+| Git exclusions | Exclude both runtime logs and generated test logs from the repository. |
+| Mock data | Use deterministic synthetic records, fixed reference dates, and temporary JSON stores for persistence tests. Do not overwrite the demonstration inventory or proposed-action data. |
+| Test configuration | Test-log isolation is implemented through the regression runner. A shared `conftest.py` is deferred. |
+
+Direct pytest execution bypasses runner-level logging configuration. On Windows CMD, use these commands to isolate a direct test run (including level-specific execution):
+
+```cmd
+set "DASHBOARD_LOG_DIR=%CD%\tests\logs"
+python -m pytest tests/unit -v
+set "DASHBOARD_LOG_DIR="
+```
+
+Use the regression runner for routine isolated regression. Clear the environment variable before starting the application in that same CMD session. The configured directory is used by both the log handler and retention worker. The isolated regression verification confirmed that runtime log files and their retention were unaffected.
+
+Dataset integrity checks for the 40 stock units, 25 distinct make/model combinations, 15 repeated models and 2–4 units per make are specific to the approved mock dataset; they are not general inventory requirements.
+
+## 6. Test implementation plan
+
+| Step | Activity | Completion criterion | Status |
+| --- | --- | --- | --- |
+| 1 | Establish and review the existing regression baseline. | Existing test inventory and latest result are recorded. | Complete |
+| 2 | Classify and restructure tests by test level. | All 71 existing methods are retained; moved files have correct imports and fixture paths, and no test intent or expected result is changed solely because of restructuring. | Complete |
+| 3 | Implement the regression manifest and isolate test logs. | Runner collects all existing regression methods and passes with no unintended skips. Application data and runtime logs remain unchanged. | Complete |
+| 4 | Complete the Unit Test suite first. | Review units across relevant components, map approved requirements and testable contracts, and add missing positive, boundary, negative and failure-path cases. Review expected results and rerun regression. | Pending |
+| 5 | Review and extend component, component integration and UI tests. | Verify interfaces, data flow, persistence and UI interactions; close approved coverage gaps and include relevant tests in regression. | Pending |
+| 6 | Complete System Test and traceability review. | Verify end-to-end scenarios in the target Windows browser, record results and outstanding issues, reconcile requirement coverage, and rerun regression before submission. | Pending |
+
+
+### Unit Test completion criteria
+
+- Define test intent, test input, expected result and relevant requirement ID before generating or expanding test cases.
+- Prioritize Aging Stock Identification, Inventory Management, Action Management, and other independently testable application functions, including observability helpers.
+- Cover applicable normal inputs, the 90-day aging boundary, empty/invalid inputs, explicit blank action handling, and dependency failures according to the approved contracts.
+- Mock relevant external dependencies; avoid unnecessary UI or filesystem coupling in isolated Unit Tests.
+- Review each expected result against the specification, not just the current implementation. A high test count alone does not prove adequate coverage.
+- Execute the full regression manifest after adding or changing tests.
+
+The approved frontend design enforces aging eligibility in the Presentation Layer. Unit Tests for Action Management must not imply server-side eligibility validation unless the design baseline changes.
+
+## 7. Requirement-to-test traceability and release evidence
+
+Map approved System Design V1.2 requirement IDs to test cases at the appropriate levels. Identify each test's purpose, expected result, execution method and observed result. Record missing coverage explicitly rather than claiming compliance from a passing suite alone.
+
+Before submission, review the mapping, exercise the complete dealer workflows, inspect relevant runtime logs, verify the final Windows demo, and record any accepted limitations or deferred findings.
+
+## Appendix A — GenAI collaboration history
+
+The following entries preserve development-time testing decisions and historical milestones. Their test counts refer to the respective earlier baselines, not the current 71-method regression baseline.
+
+
 
 The human reviewer identified high implementation variability in iterative GenAI development and the resulting risk of automated test maintenance and rework. The AI proposed risk-based continuous testing with progressive automation; the reviewer requested a concise strategy and immediate implementation of the business-critical test suite. The AI created 19 additional tests in the four existing placeholder files and retained the 11 existing regression tests. No application logic, inventory records, or persisted action data were changed.
 
@@ -239,3 +369,7 @@ scrolling and access to the final stock unit. Narrower viewports (1024 × 650,
 800 × 600) use a page-scroll fallback and reached all 40 units. The four-row
 layout is intentionally restricted to sufficiently wide/tall desktop
 viewports. Final review on the user's Windows environment remains required.
+
+### Test restructuring and isolated regression execution
+
+The human reviewer proposed separating test cases by level and maintaining an explicit executable regression manifest. After independent AI cross-review identified contamination of runtime logs by AppTest, the reviewer approved a separate test-log directory and deferred a shared conftest.py. The AI preserved all existing test method bodies (apart from fixture paths required by relocation), grouped them into the agreed levels, and created a subprocess-based runner with a test-specific environment variable. The normal application log path and retention configuration remain unchanged. The 71-test regression passed and seeded runtime logs and mock data remained unchanged. Unit Test expansion and formal System Test design are the next activities.

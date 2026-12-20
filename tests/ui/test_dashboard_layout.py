@@ -1,22 +1,16 @@
-"""Structural smoke tests for the dashboard presentation enhancement.
+"""UI behavior and structural layout regression checks."""
 
-AppTest verifies component boundaries and available links. Actual viewport
-positioning, CSS styling and scrolling still require a browser check.
-"""
 from datetime import date
 from pathlib import Path
 import re
 import json
-import tempfile
 import unittest
 from unittest.mock import patch
-
 from presentation import dashboard
-
 from streamlit.testing.v1 import AppTest
 
 
-APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
+APP_PATH = Path(__file__).resolve().parents[2] / "app.py"
 
 
 class TestDashboardLayout(unittest.TestCase):
@@ -107,21 +101,3 @@ class TestDashboardLayout(unittest.TestCase):
         app.selectbox(key="filter_make").select("BMW").run()
         self.assertFalse(app.exception)
         self.assertEqual(re.findall(r'<img[^>]+alt="([^"]+)"', banner_html()), expected)
-
-    def test_banner_falls_back_to_safe_wordmark_for_missing_logo(self):
-        with tempfile.TemporaryDirectory() as directory:
-            with patch.object(dashboard, "BRAND_LOGO_DIR", Path(directory)):
-                with patch.object(dashboard.st, "html") as render:
-                    dashboard.render_dashboard_banner([
-                        {"make": "Toyota"}, {"make": "Toyota"},
-                        {"make": "Future <Make>"},
-                    ])
-        html = render.call_args.args[0]
-        self.assertEqual(html.count("brand-wordmark"), 2)
-        self.assertIn("Future &lt;Make&gt;", html)
-        self.assertIn("Toyota", html)
-        self.assertNotIn("<Make>", html)
-
-
-if __name__ == "__main__":
-    unittest.main()

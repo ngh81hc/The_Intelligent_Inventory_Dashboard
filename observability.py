@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 import logging
+import os
 from pathlib import Path
 import re
 import threading
@@ -16,7 +17,10 @@ from time import perf_counter
 from uuid import uuid4
 
 
-LOG_DIR = Path(__file__).resolve().parent / "logs"
+# Runtime keeps logs/; the regression runner can override this before import.
+LOG_DIR = Path(
+    os.environ.get("DASHBOARD_LOG_DIR") or (Path(__file__).resolve().parent / "logs")
+).resolve()
 RETENTION_DAYS = 7
 MAX_LOG_BYTES = 1024 * 1024  # 1 MiB per file
 CLEANUP_INTERVAL_SECONDS = 3600
