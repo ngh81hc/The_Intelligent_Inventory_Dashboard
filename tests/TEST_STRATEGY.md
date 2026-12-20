@@ -27,6 +27,7 @@ Define scenarios against approved requirements early, automate stable business-c
 
 | Level | Scope | Approach / acceptance focus |
 | --- | --- | --- |
+| Core Regression | Explicit 71-case risk-based subset across UT, CT, CIT and UI. | Run after application changes and before commit; all selected cases must pass. Regression is an execution purpose, not a test level. |
 | Unit Test (UT) | Individual functions/classes, including business rules, presentation decisions and observability helpers. | Isolate dependencies with mocks; verify normal, boundary, invalid/empty inputs, failure paths and expected outputs or side effects. |
 | Component Test (CT) | Individual architecture components with relevant implementation resources and controlled external collaborators. | Verify business component contracts, temporary JSON/image fixtures, persistence, failure recovery and logging format/rotation/retention. |
 | Component Integration Test (CIT) | Interactions between actual components. | Verify DF-01, DF-02.1 and DF-02.2, data preservation, persistence and correlation across components. Mock only dependencies outside the intended integration scope. |
@@ -65,11 +66,13 @@ tests/
 ├── test_report/               # Generated; excluded from Git
 │   ├── unit/
 │   ├── component/
+│   ├── component_integration/
 │   ├── regression/
 │   └── logs/
 ├── requirements-test.txt
 ├── run_unit.py / run_unit.bat
 ├── run_component.py / run_component.bat
+├── run_cit.py / run_cit.bat
 ├── _test_reporting.py
 ├── run_regression.py / run_regression.bat
 └── TEST_STRATEGY.md
@@ -79,12 +82,12 @@ tests/
 | --- | ---: | ---: | --- |
 | UT | 171 | 17 | Expanded; human review pending |
 | CT | 37 | 17 | Expanded; human review pending |
-| CIT | 15 | 15 | Existing cases; expansion pending |
+| CIT | 18 | 15 | Expanded; full execution and review pending |
 | UI | 22 | 22 | Existing cases; expansion pending |
 | ST | 0 | 0 | Formal cases pending |
-| **Total** | **245** | **71** | |
+| **Total** | **248** | **71** | |
 
-Subtests are additional scenarios within test methods, not independent selected cases. The approved 71-case regression selection is unchanged; it represents a risk-based subset of the 245 collected cases. The executable manifest is the source of truth for individual regression cases, not a duplicated list in this document.
+Subtests are additional scenarios within test methods, not independent selected cases. The approved 71-case regression selection is unchanged; it represents a risk-based subset of the 248 collected cases. The executable manifest is the source of truth for individual regression cases, not a duplicated list in this document.
 
 ## 4. Unit Test Structural Coverage
 
@@ -105,22 +108,26 @@ Coverage.py measures C0/C1 across the eight executable application Python module
 `run_regression.py` is the executable manifest: each selected case defines a stable REG ID, pytest selector, objective and acceptance criteria based on its assertions. New UT/CT/CIT/UI cases are **not automatically added**. Review business criticality, defect recurrence, change risk and execution cost before modifying the selection. Preserve equivalent coverage when replacing a test.
 
 - Execute core regression after every application code change and before commit. Execute the complete UT suite when changing units or test coverage, and the full CT suite when changing component contracts or storage behavior.
-- A CT or regression PASS requires all listed cases to pass, a successful pytest exit code and valid, complete matching XML results. Failed, skipped, errored or missing tests cannot produce an overall PASS. Runners propagate execution/reporting failures through nonzero exit codes.
+- A UT, CT, CIT or regression PASS requires all listed cases to pass, a successful pytest exit code and valid, complete matching XML results. Failed, skipped, errored or missing tests cannot produce an overall PASS. Runners propagate execution/reporting failures through nonzero exit codes.
 - Review test intent and expected outcomes independently of AI-generated implementation. Do not weaken assertions merely to obtain a passing run.
 
 ### Generated reports
 
 | Artifact (relative to `tests/test_report/`) | Purpose |
 | --- | --- |
-| `unit/UT_Summary_report.html` | Coverage.py's original `index.html` renamed after successful UT execution, with working links to detailed source/branch coverage pages in the same directory. |
+| `unit/UT_Summary_report.html` | Shared execution summary with collected UT selectors, source-derived steps and assertions; links to native coverage index after success. |
+| `unit/index.html` | Native Coverage.py C0/C1 report. |
+| `unit/UT_results.xml` | Native pytest JUnit XML. |
+| `component_integration/CIT_Summary_report.html` | CIT-001–018 execution summary, steps and acceptance criteria. |
+| `component_integration/CIT_results.xml` | Native pytest JUnit XML. |
 | `unit/coverage.json` | Machine-readable C0/C1 counts and coverage data. |
 | `component/CT_Summary_report.html` | Same readable execution format as regression, with independent CT IDs and component contract acceptance criteria. |
 | `component/CT_results.xml` | Native pytest JUnit XML for the complete CT suite. |
-| `regression/Regression_Summary_report.html` | Execution information, counts by test level, pass rate, test IDs, objectives, acceptance criteria, results, duration and expandable failure details. |
+| `regression/Regression_Summary_report.html` | Execution information, counts by test level, pass rate, test IDs, objectives, executable test steps, acceptance criteria, results, duration and expandable failure details. |
 | `regression/Regression_results.xml` | Native pytest JUnit XML used to derive the HTML execution results by matching selected node IDs. |
 | `logs/` | Test-only structured observability logs. |
 
-UT executes only `test_suite/unit/` and prints C0/C1 for each module and the total; no separate summary HTML or coverage subdirectory is generated. Before UT test execution, the runner removes previous summary/JSON outputs; failed tests do not publish passing coverage.
+UT executes only `test_suite/unit/` and prints C0/C1 for each module and the total; a shared execution summary and separate native coverage index are generated in the same directory. Before UT test execution, the runner removes previous summary/JSON outputs; failed tests do not publish passing coverage.
 
 CT and regression metadata are defined in their manifests; execution status and duration come from actual XML and process outcome. Additional pytest subtest outcomes are shown separately. Reports reflect the latest run; preserve historical copies outside the generated output tree if needed. CIT, UI and System Test runners will be added as those suites are completed.
 
@@ -135,7 +142,7 @@ CT and regression metadata are defined in their manifests; execution status and 
 | HTML regression reporting | All 71 manifest cases matched XML; failure, skip, subtest failure, setup error, missing XML, duplicate testcase and unmatched collection results checked using isolated scenarios |
 | Environment | Python 3.12.16; Streamlit 1.68.0; pytest 9.2.0; Coverage.py 7.18.0 |
 
-The 245 collected cases and 71 regression cases overlap; do not add their totals. These results establish only the verified scenarios on the local Linux baseline. Final Windows execution, formal ST, test-oracle review and requirement coverage remain outstanding.
+The 248 collected cases and 71 regression cases overlap; do not add their totals. These results establish only the verified scenarios on the local Linux baseline. Final Windows execution, formal ST, test-oracle review and requirement coverage remain outstanding.
 
 ## 6. Test Isolation
 
@@ -155,7 +162,7 @@ Previous regression verification confirmed that seeded runtime logs (including e
 | --- | --- | --- |
 | Review expanded UT | Review test oracles/inputs against requirements; assess coverage gaps and select new core regression cases. | Implemented; review pending |
 | Review expanded CT | Review component contract tests, negative scenarios and acceptance criteria; select any new regression cases by risk. | Implemented; review pending |
-| Expand CIT | Verify data flows, persistence and tracing across actual components; close approved gaps. | Pending |
+| Expand CIT | Verify data flows, persistence and tracing across actual components; close approved gaps. | 18 cases implemented; full execution and review pending |
 | Expand UI and complete ST | Confirm actual browser layout and responsiveness; execute dealer workflows and inspect logs on the target Windows environment. | Pending |
 | Requirement-to-test traceability | Map approved System Design V1.2 requirement IDs to test IDs at appropriate levels, expected results, execution method and observed evidence. Record missing coverage explicitly. | Pending |
 | Final release review | Review and resolve or accept code-review findings; run the dedicated UT, CT and core regression suites, remaining level tests and final demo; document known limitations. | Pending |

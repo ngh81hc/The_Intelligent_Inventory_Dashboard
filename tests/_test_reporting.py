@@ -1,4 +1,5 @@
 """Shared execution and HTML/JUnit result reporting for manifest-based test suites."""
+import ast
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime
@@ -20,6 +21,16 @@ class TestCaseSpec:
     node_id: str
     objective: str
     acceptance_criteria: str
+
+    @property
+    def test_steps(self) -> str:
+        module, *parts = self.node_id.split("::")
+        path = Path(__file__).resolve().parents[1] / module
+        source = path.read_text(encoding="utf-8")
+        node = ast.parse(source)
+        for name in parts:
+            node = next(child for child in node.body if getattr(child, "name", None) == name.split("[")[0])
+        return "\n".join(ast.get_source_segment(source, step) or ast.unparse(step) for step in node.body)
 
     @property
     def level(self) -> str:
@@ -133,6 +144,7 @@ def write_summary(
             f'<td><strong>{escape(case.objective)}</strong>'
             f'<details class="selector"><summary>Pytest selector</summary>'
             f'<code>{escape(case.node_id)}</code></details></td>'
+            f'<td><details><summary>Executable test steps</summary><pre>{escape(case.test_steps)}</pre></details></td>'
             f'<td>{escape(case.acceptance_criteria)}</td>'
             f'<td>{result_badge(result.status)}{details}</td>'
             f'<td class="number">{duration}</td></tr>'
@@ -194,11 +206,11 @@ tbody tr:nth-child(even) {{ background:#fafcfd; }} .total {{ font-weight:700; ba
 .pass {{ background:#dcf4e7;color:#116241; }} .fail {{ background:#fbe2e5;color:#a11c30; }}
 .warn {{ background:#fff0cf;color:#735000; }}
 .note {{ color:#536a7e; font-size:13px; }} a {{ color:#155b91; }}
-.testid {{ white-space:nowrap; font-weight:650; }} .detailed td:nth-child(3) {{ width:25%; }} .detailed td:nth-child(4) {{ width:41%; }}
+.testid {{ white-space:nowrap; font-weight:650; }} .detailed td:nth-child(3) {{ width:20%; }} .detailed td:nth-child(4) {{ width:32%; }}
 details {{ margin-top:6px; }} summary {{ cursor:pointer; color:#155b91; font-size:12px; }} code,pre {{ overflow-wrap:anywhere; white-space:pre-wrap; }}
 pre {{ background:#f4f6f8; padding:8px; margin:8px 0; font-size:12px; }} .selector code {{ color:#536a7e; font-size:11px; }}
 .issues {{ padding:12px; border:1px solid #ecc9cc; background:#fff5f5; margin-top:14px; border-radius:6px; }}
-.table-wrap {{ overflow-x:auto; }} .detailed {{ min-width:900px; }}
+.table-wrap {{ overflow-x:auto; }} .detailed {{ min-width:1150px; }}
 @media print {{ body {{ background:white; }} main {{ margin:0; padding:0; }} section {{ break-inside:auto; }} tr {{ break-inside:avoid; }} }}
 </style></head><body><main>
 <header><h1>{escape(report_title)}</h1><p>Intelligent Inventory Dashboard · Architecture design baseline V5.5</p></header>
@@ -219,7 +231,7 @@ pre {{ background:#f4f6f8; padding:8px; margin:8px 0; font-size:12px; }} .select
 </tr></thead><tbody>{"".join(level_rows)}</tbody></table></div>
 <p class="note">PASS requires every selected test to pass, successful pytest execution and complete matching XML results. Missing or skipped tests cannot yield an overall PASS.</p></section>
 <section><h2>3. Detailed Test Results</h2>
-<div class="table-wrap"><table class="detailed"><thead><tr><th>Test ID</th><th>Level</th><th>Test Objective</th><th>Acceptance Criteria</th><th>Result</th><th>Duration (s)</th></tr></thead>
+<div class="table-wrap"><table class="detailed"><thead><tr><th>Test ID</th><th>Level</th><th>Test Objective</th><th>Test Steps</th><th>Acceptance Criteria</th><th>Result</th><th>Duration (s)</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div>
 <p class="note">Objectives and acceptance criteria describe the existing automated assertions. Results and per-test durations come from the latest JUnit XML; this report does not establish formal requirements coverage.</p></section>
 </main></body></html>"""

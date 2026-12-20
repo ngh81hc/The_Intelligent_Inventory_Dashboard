@@ -1,5 +1,9 @@
 """Run the isolated Unit Test suite and generate C0 and C1 coverage reports."""
 import json
+import ast
+from datetime import datetime
+from time import perf_counter
+from _test_reporting import TestCaseSpec, read_results, write_summary
 import os
 from pathlib import Path
 import subprocess
@@ -44,36 +48,50 @@ def main() -> int:
     if run_coverage(environment, "erase") != 0:
         return 1
 
+    # Collect actual pytest node IDs, including parameterized cases.
+    xml_path = REPORT_DIR / "UT_results.xml"
+    xml_path.unlink(missing_ok=True)
+    collected = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "tests/test_suite/unit"], cwd=PROJECT_ROOT, env=environment, capture_output=True, text=True)
+    if collected.returncode:
+        print(collected.stdout + collected.stderr, file=sys.stderr)
+        return collected.returncode
+    cases = []
+    for line in collected.stdout.splitlines():
+        if not line.startswith("tests/test_suite/unit/") or "::" not in line:
+            continue
+        module, *parts = line.split("::")
+        node = ast.parse((PROJECT_ROOT / module).read_text(encoding="utf-8"))
+        for name in parts:
+            node = next(child for child in node.body if getattr(child, "name", None) == name.split("[")[0])
+        objective = parts[-1].removeprefix("test_").replace("_", " ")
+        checks = [ast.unparse(n) for n in ast.walk(node) if isinstance(n, ast.Assert) or isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and (n.func.attr.startswith("assert") or n.func.attr == "raises")]
+        cases.append(TestCaseSpec(f"UT-{len(cases)+1:03d}", line, objective, " ; ".join(checks) or "Test completes without assertion or unexpected exception; inspect steps."))
+    if not cases:
+        return 1
+    started_at = datetime.now().astimezone()
+    started = perf_counter()
     test_exit = run_coverage(
         environment, "run", "--branch", "--source=.",
         "--omit=tests/*,.venv/*,venv/*",
-        "-m", "pytest", "tests/test_suite/unit", "-q",
+        "-m", "pytest", "tests/test_suite/unit", "-q", f"--junitxml={xml_path}",
     )
-    if test_exit != 0:
+    from _test_reporting import TestResult
+    try:
+        results, additional, issues = read_results(xml_path, cases)
+    except (OSError, ValueError, __import__('xml.etree.ElementTree', fromlist=['ParseError']).ParseError) as exc:
+        results, additional, issues = [TestResult("NOT RUN") for _ in cases], None, [str(exc)]
+    overall = write_summary(html_summary, xml_path, results, additional, issues, test_exit, started_at, perf_counter()-started, cases, "Unit Test", "Unit Test Summary Report")
+    if test_exit != 0 or overall != "PASS":
         print("Unit Test run failed; no passing coverage report is published.", file=sys.stderr)
-        return test_exit
+        return test_exit or 1
 
     if run_coverage(environment, "json", f"--include={SOURCE_PATTERNS}", "-o", str(json_path)) != 0:
         return 1
     if run_coverage(environment, "html", f"--include={SOURCE_PATTERNS}", "-d", str(REPORT_DIR)) != 0:
         return 1
 
-    # Rename Coverage.py's own summary, not generate an additional report.
-    # Adjust backlinks, including previous/next navigation on detail pages.
-    try:
-        for page in REPORT_DIR.glob("*.html"):
-            original = page.read_bytes()
-            updated = original.replace(b'href="index.html"', b'href="UT_Summary_report.html"')
-            updated = updated.replace(b"href='index.html'", b"href='UT_Summary_report.html'")
-            if updated != original:
-                page.write_bytes(updated)
-        html_index.replace(html_summary)
-    except OSError as exc:
-        html_index.unlink(missing_ok=True)
-        html_summary.unlink(missing_ok=True)
-        json_path.unlink(missing_ok=True)
-        print(f"Unable to publish UT coverage summary: {exc}", file=sys.stderr)
-        return 1
+    # Keep the native coverage index separate from the execution summary.
+    html_summary.write_text(html_summary.read_text(encoding="utf-8").replace("</main>", '<section><h2>4. Structural Coverage</h2><a href="index.html">Coverage.py C0/C1 report</a> · <a href="coverage.json">Raw coverage JSON</a></section></main>'), encoding="utf-8")
 
     report = json.loads(json_path.read_text(encoding="utf-8"))
     print("\nUnit Test structural coverage (C0 / C1)")

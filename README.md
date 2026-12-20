@@ -250,6 +250,7 @@ Run the dedicated test runners:
 | --- | --- | --- |
 | Unit Test + coverage | `tests\run_unit.bat` | `.venv/bin/python tests/run_unit.py` |
 | Component Test | `tests\run_component.bat` | `.venv/bin/python tests/run_component.py` |
+| Component Integration Test | `tests\run_cit.bat` | `.venv/bin/python tests/run_cit.py` |
 | Core Regression | `tests\run_regression.bat` | `.venv/bin/python tests/run_regression.py` |
 
 The Windows test launchers check and activate the existing project environment
@@ -277,7 +278,7 @@ set "DASHBOARD_LOG_DIR="
 DASHBOARD_LOG_DIR="$PWD/tests/test_report/logs" .venv/bin/python -m pytest tests/test_suite/component_integration -v
 ```
 
-Substitute `ui` to execute UI tests. Dedicated CIT, UI and System Test runners
+Substitute `ui` to execute UI tests. Dedicated UI and System Test runners
 are planned, not yet available.
 
 For test scope, coverage criteria, regression selection, report locations and
